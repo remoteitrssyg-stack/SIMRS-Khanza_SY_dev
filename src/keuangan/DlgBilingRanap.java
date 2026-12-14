@@ -962,6 +962,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         scrollPane9 = new widget.ScrollPane();
         panelBayar = new widget.panelisi();
         TtlSemua = new widget.TextBox();
+        BtnCopy = new widget.Button();
         TKembali = new widget.TextBox();
         jLabel15 = new widget.Label();
         TagihanPPn = new widget.TextBox();
@@ -986,6 +987,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel16 = new widget.Label();
         jLabel10 = new widget.Label();
         jLabel11 = new widget.Label();
+        BtnCopy1 = new widget.Button();
         panelPermintaan = new widget.panelisi();
         scrollPane6 = new widget.ScrollPane();
         tbLab = new widget.Table();
@@ -2116,11 +2118,16 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel4.setPreferredSize(new java.awt.Dimension(65, 23));
         panelGlass1.add(jLabel4);
 
-        DTPTgl.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "13-04-2026 22:30:18" }));
+        DTPTgl.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "14-12-2026 17:14:55" }));
         DTPTgl.setDisplayFormat("dd-MM-yyyy HH:mm:ss");
         DTPTgl.setName("DTPTgl"); // NOI18N
         DTPTgl.setOpaque(false);
         DTPTgl.setPreferredSize(new java.awt.Dimension(140, 23));
+        DTPTgl.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                DTPTglActionPerformed(evt);
+            }
+        });
         DTPTgl.addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent evt) {
                 DTPTglKeyPressed(evt);
@@ -2275,6 +2282,18 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         panelBayar.add(TtlSemua);
         TtlSemua.setBounds(460, 60, 160, 26);
 
+        BtnCopy.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/copy_light.png"))); // NOI18N
+        BtnCopy.setToolTipText("Salin Total Tagihan");
+        BtnCopy.setName("BtnCopy"); // NOI18N
+        BtnCopy.setPreferredSize(new java.awt.Dimension(28, 23));
+        BtnCopy.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnCopyActionPerformed(evt);
+            }
+        });
+        panelBayar.add(BtnCopy);
+        BtnCopy.setBounds(620, 60, 30, 30);
+
         TKembali.setEditable(false);
         TKembali.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
         TKembali.setText("0");
@@ -2282,7 +2301,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         TKembali.setHighlighter(null);
         TKembali.setName("TKembali"); // NOI18N
         panelBayar.add(TKembali);
-        TKembali.setBounds(460, 470, 160, 26);
+        TKembali.setBounds(460, 470, 160, 30);
 
         jLabel15.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel15.setText("Total Tagihan : Rp.");
@@ -2290,7 +2309,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel15.setName("jLabel15"); // NOI18N
         jLabel15.setPreferredSize(new java.awt.Dimension(95, 23));
         panelBayar.add(jLabel15);
-        jLabel15.setBounds(340, 60, 150, 23);
+        jLabel15.setBounds(320, 60, 120, 23);
 
         TagihanPPn.setEditable(false);
         TagihanPPn.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
@@ -2449,7 +2468,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         Deposit.setFont(new java.awt.Font("Segoe UI Semibold", 1, 18)); // NOI18N
         Deposit.setName("Deposit"); // NOI18N
         panelBayar.add(Deposit);
-        Deposit.setBounds(130, 470, 160, 26);
+        Deposit.setBounds(130, 470, 160, 30);
 
         BtnSeek2.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/190.png"))); // NOI18N
         BtnSeek2.setMnemonic('3');
@@ -2476,7 +2495,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
             }
         });
         panelBayar.add(ChkPiutang);
-        ChkPiutang.setBounds(655, 90, 110, 35);
+        ChkPiutang.setBounds(680, 70, 120, 60);
 
         chkRalan.setSelected(true);
         chkRalan.setText("Rawat Jalan");
@@ -2491,7 +2510,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
             }
         });
         panelBayar.add(chkRalan);
-        chkRalan.setBounds(10, 20, 110, 23);
+        chkRalan.setBounds(10, 20, 110, 30);
 
         chkRanap.setSelected(true);
         chkRanap.setText("Rawat Inap");
@@ -2506,7 +2525,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
             }
         });
         panelBayar.add(chkRanap);
-        chkRanap.setBounds(150, 20, 95, 23);
+        chkRanap.setBounds(150, 20, 95, 30);
 
         jLabel18.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel18.setText("Tagihan + PPN : Rp.");
@@ -2514,7 +2533,7 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel18.setName("jLabel18"); // NOI18N
         jLabel18.setPreferredSize(new java.awt.Dimension(95, 23));
         panelBayar.add(jLabel18);
-        jLabel18.setBounds(970, 60, 150, 23);
+        jLabel18.setBounds(970, 60, 130, 23);
 
         BtnAll.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/Search-16x16.png"))); // NOI18N
         BtnAll.setMnemonic('2');
@@ -2575,6 +2594,18 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel11.setPreferredSize(new java.awt.Dimension(95, 23));
         panelBayar.add(jLabel11);
         jLabel11.setBounds(680, 130, 140, 23);
+
+        BtnCopy1.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/copy_light.png"))); // NOI18N
+        BtnCopy1.setToolTipText("Salin Total Tagihan");
+        BtnCopy1.setName("BtnCopy1"); // NOI18N
+        BtnCopy1.setPreferredSize(new java.awt.Dimension(28, 23));
+        BtnCopy1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnCopy1ActionPerformed(evt);
+            }
+        });
+        panelBayar.add(BtnCopy1);
+        BtnCopy1.setBounds(1280, 60, 30, 30);
 
         scrollPane9.setViewportView(panelBayar);
 
@@ -4503,6 +4534,17 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
         Valid.pindah(evt,BtnKeluar,BtnNota);
     }//GEN-LAST:event_TtlSemuaKeyPressed
 
+    private void BtnCopyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnCopyActionPerformed
+        String nilai=TtlSemua.getText().replaceAll("[^0-9]", "");
+        if(nilai.isEmpty()){
+            java.awt.Toolkit.getDefaultToolkit().beep();
+            return;
+        }
+        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                new java.awt.datatransfer.StringSelection(nilai),null);
+        BtnCopy.setToolTipText("Total tagihan tersalin");
+    }//GEN-LAST:event_BtnCopyActionPerformed
+
     private void tbAkunBayarKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_tbAkunBayarKeyPressed
         if(tabModeAkunBayar.getRowCount()!=0){
             if(evt.getKeyCode()==KeyEvent.VK_ENTER){
@@ -4895,6 +4937,14 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
         // TODO add your handling code here:
     }//GEN-LAST:event_MnCariPeriksaLabMBActionPerformed
 
+    private void BtnCopy1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnCopy1ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_BtnCopy1ActionPerformed
+
+    private void DTPTglActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DTPTglActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_DTPTglActionPerformed
+
 
 
     /**
@@ -4921,6 +4971,8 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
     private widget.Button BtnCariBayar;
     private widget.Button BtnCloseIn;
     private widget.Button BtnCloseIn4;
+    private widget.Button BtnCopy;
+    private widget.Button BtnCopy1;
     private widget.Button BtnHapus;
     private widget.Button BtnHapusPotongan;
     private widget.Button BtnKeluar;

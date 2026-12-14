@@ -30,9 +30,14 @@ import java.io.FileWriter;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JOptionPane;
+import javax.swing.SwingWorker;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
@@ -59,6 +64,8 @@ public final class DlgPembayaranRanap extends javax.swing.JDialog {
     private String sqlps2="select sum(totalbiaya) from billing where no_rawat=? and status=? ",pilihan="",tampilkan="Semua",Keterangan="Belum Bayar";
     private StringBuilder htmlContent;
     private int i=0;
+    private SwingWorker<HasilTampil, Void> workerMuat;
+    private FilterSnapshot pendingFilter;
     
     /** Creates new form DlgLhtBiaya
      * @param parent
@@ -212,6 +219,7 @@ public final class DlgPembayaranRanap extends javax.swing.JDialog {
         LCount2 = new widget.Label();
         jLabel10 = new javax.swing.JLabel();
         LCount = new javax.swing.JLabel();
+        BtnCopy = new widget.Button();
         BtnPrint = new widget.Button();
         BtnKeluar = new widget.Button();
         PanelInput = new javax.swing.JPanel();
@@ -423,6 +431,17 @@ public final class DlgPembayaranRanap extends javax.swing.JDialog {
         LCount.setName("LCount"); // NOI18N
         LCount.setPreferredSize(new java.awt.Dimension(120, 23));
         panelGlass5.add(LCount);
+
+        BtnCopy.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/copy_light.png"))); // NOI18N
+        BtnCopy.setToolTipText("Salin Total Tagihan");
+        BtnCopy.setName("BtnCopy"); // NOI18N
+        BtnCopy.setPreferredSize(new java.awt.Dimension(28, 23));
+        BtnCopy.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnCopyActionPerformed(evt);
+            }
+        });
+        panelGlass5.add(BtnCopy);
 
         BtnPrint.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/b_print.png"))); // NOI18N
         BtnPrint.setMnemonic('T');
@@ -829,9 +848,7 @@ private void BtnCari1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
 
 private void BtnCari1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnCari1KeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_SPACE){
-            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)); 
             tampil();
-            this.setCursor(Cursor.getDefaultCursor());
         }else{
             Valid.pindah(evt, TKd, BtnPrint);
         }
@@ -925,6 +942,17 @@ private void BtnCari1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
         tampil();
     }//GEN-LAST:event_MnSemuaStatusBayarActionPerformed
 
+    private void BtnCopyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnCopyActionPerformed
+        String nilai=LCount.getText().replaceAll("[^0-9]", "");
+        if(nilai.isEmpty()){
+            java.awt.Toolkit.getDefaultToolkit().beep();
+            return;
+        }
+        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                new java.awt.datatransfer.StringSelection(nilai),null);
+        BtnCopy.setToolTipText("Total tagihan tersalin");
+    }//GEN-LAST:event_BtnCopyActionPerformed
+
     /**
     * @param args the command line arguments
     */
@@ -945,6 +973,7 @@ private void BtnCari1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
     private widget.Button BtnAll;
     private widget.Button BtnCaraBayar;
     private widget.Button BtnCari1;
+    private widget.Button BtnCopy;
     private widget.Button BtnKeluar;
     private widget.Button BtnPrint;
     private widget.Button BtnSeek2;
@@ -978,6 +1007,300 @@ private void BtnCari1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
     // End of variables declaration//GEN-END:variables
 
     public void tampil(){
+        FilterSnapshot filter = new FilterSnapshot(
+                Valid.SetTgl(Tgl1.getSelectedItem()+""),
+                Valid.SetTgl(Tgl2.getSelectedItem()+""),
+                kdbangsal.getText(),
+                nmbangsal.getText(),
+                KdCaraBayar.getText(),
+                NmCaraBayar.getText(),
+                tampilkan
+        );
+
+        if (workerMuat != null && !workerMuat.isDone()) {
+            pendingFilter = filter;
+            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            return;
+        }
+
+        pendingFilter = null;
+        mulaiMuat(filter);
+    }
+
+    private void mulaiMuat(FilterSnapshot filter) {
+        Valid.tabelKosong(tabMode);
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        workerMuat = new SwingWorker<HasilTampil, Void>() {
+            @Override
+            protected HasilTampil doInBackground() throws Exception {
+                return muatData(filter);
+            }
+
+            @Override
+            protected void done() {
+                if (workerMuat != this) {
+                    return;
+                }
+
+                try {
+                    HasilTampil hasil = get();
+                    for (Object[] row : hasil.rows) {
+                        tabMode.addRow(row);
+                    }
+                    LCount2.setText(String.valueOf(hasil.rowCount));
+                    LCount.setText(hasil.totalText);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    tampilkanError(e);
+                } catch (ExecutionException e) {
+                    tampilkanError(e.getCause());
+                } finally {
+                    if (pendingFilter != null) {
+                        FilterSnapshot next = pendingFilter;
+                        pendingFilter = null;
+                        mulaiMuat(next);
+                    } else {
+                        DlgPembayaranRanap.this.setCursor(Cursor.getDefaultCursor());
+                    }
+                }
+            }
+        };
+        workerMuat.execute();
+    }
+
+    private HasilTampil muatData(FilterSnapshot filter) throws Exception {
+        List<Object[]> rows = new ArrayList<>();
+        BillingTotals totalsAll = new BillingTotals();
+        DecimalFormat formatter = new DecimalFormat("###,###,###,###,###,###,###");
+        double all = 0;
+        boolean filterBangsal = !filter.kdBangsal.isEmpty() || !filter.nmBangsal.isEmpty();
+        boolean filterCaraBayar = !filter.kdCaraBayar.isEmpty() || !filter.nmCaraBayar.isEmpty();
+
+        String sql =
+                "select kamar_inap.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien," +
+                "kamar_inap.tgl_keluar,bangsal.nm_bangsal,kamar_inap.stts_pulang,kamar.kd_kamar," +
+                "nota_inap.no_nota,rujuk_masuk.perujuk," +
+                "coalesce(sum(case when billing.status='Laborat' then billing.totalbiaya else 0 end),0) as laborat," +
+                "coalesce(sum(case when billing.status='Radiologi' then billing.totalbiaya else 0 end),0) as radiologi," +
+                "coalesce(sum(case when billing.status='Operasi' then billing.totalbiaya else 0 end),0) as operasi," +
+                "coalesce(sum(case when billing.status='Obat' then billing.totalbiaya else 0 end),0) as obat," +
+                "coalesce(sum(case when billing.status='Ranap Dokter' then billing.totalbiaya else 0 end),0) as ranap_dokter," +
+                "coalesce(sum(case when billing.status='Ranap Dokter Paramedis' then billing.totalbiaya else 0 end),0) as ranap_dokter_paramedis," +
+                "coalesce(sum(case when billing.status='Ranap Paramedis' then billing.totalbiaya else 0 end),0) as ranap_paramedis," +
+                "coalesce(sum(case when billing.status='Ralan Dokter' then billing.totalbiaya else 0 end),0) as ralan_dokter," +
+                "coalesce(sum(case when billing.status='Ralan Dokter Paramedis' then billing.totalbiaya else 0 end),0) as ralan_dokter_paramedis," +
+                "coalesce(sum(case when billing.status='Ralan Paramedis' then billing.totalbiaya else 0 end),0) as ralan_paramedis," +
+                "coalesce(sum(case when billing.status='Tambahan' then billing.totalbiaya else 0 end),0) as tambahan," +
+                "coalesce(sum(case when billing.status='Potongan' then billing.totalbiaya else 0 end),0) as potongan," +
+                "coalesce(sum(case when billing.status='Kamar' then billing.totalbiaya else 0 end),0) as kamar," +
+                "coalesce(sum(case when billing.status='Registrasi' then billing.totalbiaya else 0 end),0) as registrasi," +
+                "coalesce(sum(case when billing.status='Harian' then billing.totalbiaya else 0 end),0) as harian," +
+                "coalesce(sum(case when billing.status='Retur Obat' then billing.totalbiaya else 0 end),0) as retur_obat," +
+                "coalesce(sum(case when billing.status='Resep Pulang' then billing.totalbiaya else 0 end),0) as resep_pulang," +
+                "coalesce(sum(case when billing.status='Service' then billing.totalbiaya else 0 end),0) as service " +
+                "from kamar_inap " +
+                "inner join reg_periksa on kamar_inap.no_rawat=reg_periksa.no_rawat " +
+                "inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis " +
+                "inner join kamar on kamar_inap.kd_kamar=kamar.kd_kamar " +
+                "inner join bangsal on kamar.kd_bangsal=bangsal.kd_bangsal " +
+                "inner join penjab on reg_periksa.kd_pj=penjab.kd_pj " +
+                "left join billing on billing.no_rawat=kamar_inap.no_rawat " +
+                "left join nota_inap on nota_inap.no_rawat=kamar_inap.no_rawat " +
+                "left join rujuk_masuk on rujuk_masuk.no_rawat=kamar_inap.no_rawat " +
+                "where kamar_inap.stts_pulang<>'Pindah Kamar' " +
+                "and kamar_inap.tgl_keluar between ? and ? " +
+                (filterBangsal ? "and concat(kamar.kd_bangsal,bangsal.nm_bangsal) like ? " : "") +
+                (filterCaraBayar ? "and concat(reg_periksa.kd_pj,penjab.png_jawab) like ? " : "") +
+                "and not exists (select 1 from piutang_pasien where piutang_pasien.no_rawat=reg_periksa.no_rawat) " +
+                "group by kamar_inap.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien," +
+                "kamar_inap.tgl_keluar,kamar_inap.jam_keluar,bangsal.nm_bangsal,kamar_inap.stts_pulang," +
+                "kamar.kd_kamar,nota_inap.no_nota,rujuk_masuk.perujuk " +
+                "order by kamar_inap.tgl_keluar,kamar_inap.jam_keluar";
+
+        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
+            int parameter = 1;
+            ps.setString(parameter++, filter.tgl1);
+            ps.setString(parameter++, filter.tgl2);
+            if (filterBangsal) {
+                ps.setString(parameter++, "%" + filter.kdBangsal + filter.nmBangsal + "%");
+            }
+            if (filterCaraBayar) {
+                ps.setString(parameter, "%" + filter.kdCaraBayar + filter.nmCaraBayar + "%");
+            }
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String statusPulang = rs.getString("stts_pulang");
+                    if ("-".equals(statusPulang) || "Pindah Kamar".equals(statusPulang)) {
+                        continue;
+                    }
+
+                    BillingTotals totals = BillingTotals.from(rs);
+                    all += totals.total();
+                    totalsAll.add(totals);
+
+                    String keterangan = totals.total() > 0 ? "Sudah Bayar" : "Belum Bayar";
+                    if (("Belum Bayar".equals(filter.status) && "Belum Bayar".equals(keterangan))
+                            || ("Sudah Bayar".equals(filter.status) && "Sudah Bayar".equals(keterangan))
+                            || "Semua".equals(filter.status)) {
+                        rows.add(buatBaris(rs, totals, formatter));
+                    }
+                }
+            }
+        }
+
+        int rowCount = rows.size();
+        if (!"Belum Bayar".equals(filter.status)) {
+            rows.add(buatBarisTotal(totalsAll, all, formatter));
+        }
+
+        return new HasilTampil(
+                rows,
+                rowCount,
+                "Belum Bayar".equals(filter.status) ? "0" : formatter.format(all)
+        );
+    }
+
+    private Object[] buatBaris(ResultSet rs, BillingTotals totals, DecimalFormat formatter) throws Exception {
+        return new Object[]{
+            rs.getString("tgl_keluar"),
+            safe(rs.getString("no_nota")),
+            rs.getString("no_rkm_medis"),
+            rs.getString("nm_pasien"),
+            rs.getString("kd_kamar") + " " + rs.getString("nm_bangsal"),
+            safe(rs.getString("perujuk")),
+            formatter.format(totals.registrasi),
+            formatter.format(totals.ranapDokter + totals.ranapDokterParamedis + totals.ranapParamedis
+                    + totals.ralanDokter + totals.ralanDokterParamedis + totals.ralanParamedis),
+            formatter.format(totals.obat),
+            formatter.format(totals.returObat),
+            formatter.format(totals.resepPulang),
+            formatter.format(totals.laborat),
+            formatter.format(totals.radiologi),
+            formatter.format(totals.potongan),
+            formatter.format(totals.tambahan),
+            formatter.format(totals.kamar + totals.service),
+            formatter.format(totals.operasi),
+            formatter.format(totals.harian),
+            formatter.format(totals.total())
+        };
+    }
+
+    private Object[] buatBarisTotal(BillingTotals totals, double all, DecimalFormat formatter) {
+        return new Object[]{
+            ">> Total ", ":", "", "", "", "",
+            formatter.format(totals.registrasi),
+            formatter.format(totals.ranapDokter + totals.ranapDokterParamedis + totals.ranapParamedis
+                    + totals.ralanDokter + totals.ralanDokterParamedis + totals.ralanParamedis),
+            formatter.format(totals.obat),
+            formatter.format(totals.returObat),
+            formatter.format(totals.resepPulang),
+            formatter.format(totals.laborat),
+            formatter.format(totals.radiologi),
+            formatter.format(totals.potongan),
+            formatter.format(totals.tambahan),
+            formatter.format(totals.kamar + totals.service),
+            formatter.format(totals.operasi),
+            formatter.format(totals.harian),
+            formatter.format(all)
+        };
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private void tampilkanError(Throwable error) {
+        String message = error == null ? "Kesalahan tidak diketahui" : error.getMessage();
+        JOptionPane.showMessageDialog(this, "Gagal memuat pembayaran ranap: " + message,
+                "Error", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private static final class FilterSnapshot {
+        private final String tgl1, tgl2, kdBangsal, nmBangsal, kdCaraBayar, nmCaraBayar, status;
+
+        private FilterSnapshot(String tgl1, String tgl2, String kdBangsal, String nmBangsal,
+                String kdCaraBayar, String nmCaraBayar, String status) {
+            this.tgl1 = tgl1;
+            this.tgl2 = tgl2;
+            this.kdBangsal = kdBangsal;
+            this.nmBangsal = nmBangsal;
+            this.kdCaraBayar = kdCaraBayar;
+            this.nmCaraBayar = nmCaraBayar;
+            this.status = status;
+        }
+    }
+
+    private static final class HasilTampil {
+        private final List<Object[]> rows;
+        private final int rowCount;
+        private final String totalText;
+
+        private HasilTampil(List<Object[]> rows, int rowCount, String totalText) {
+            this.rows = rows;
+            this.rowCount = rowCount;
+            this.totalText = totalText;
+        }
+    }
+
+    private static final class BillingTotals {
+        private double laborat, radiologi, operasi, obat, ranapDokter, ranapDokterParamedis,
+                ranapParamedis, ralanDokter, ralanDokterParamedis, ralanParamedis, tambahan,
+                potongan, kamar, registrasi, harian, returObat, resepPulang, service;
+
+        private static BillingTotals from(ResultSet rs) throws Exception {
+            BillingTotals totals = new BillingTotals();
+            totals.laborat = rs.getDouble("laborat");
+            totals.radiologi = rs.getDouble("radiologi");
+            totals.operasi = rs.getDouble("operasi");
+            totals.obat = rs.getDouble("obat");
+            totals.ranapDokter = rs.getDouble("ranap_dokter");
+            totals.ranapDokterParamedis = rs.getDouble("ranap_dokter_paramedis");
+            totals.ranapParamedis = rs.getDouble("ranap_paramedis");
+            totals.ralanDokter = rs.getDouble("ralan_dokter");
+            totals.ralanDokterParamedis = rs.getDouble("ralan_dokter_paramedis");
+            totals.ralanParamedis = rs.getDouble("ralan_paramedis");
+            totals.tambahan = rs.getDouble("tambahan");
+            totals.potongan = rs.getDouble("potongan");
+            totals.kamar = rs.getDouble("kamar");
+            totals.registrasi = rs.getDouble("registrasi");
+            totals.harian = rs.getDouble("harian");
+            totals.returObat = rs.getDouble("retur_obat");
+            totals.resepPulang = rs.getDouble("resep_pulang");
+            totals.service = rs.getDouble("service");
+            return totals;
+        }
+
+        private void add(BillingTotals other) {
+            laborat += other.laborat;
+            radiologi += other.radiologi;
+            operasi += other.operasi;
+            obat += other.obat;
+            ranapDokter += other.ranapDokter;
+            ranapDokterParamedis += other.ranapDokterParamedis;
+            ranapParamedis += other.ranapParamedis;
+            ralanDokter += other.ralanDokter;
+            ralanDokterParamedis += other.ralanDokterParamedis;
+            ralanParamedis += other.ralanParamedis;
+            tambahan += other.tambahan;
+            potongan += other.potongan;
+            kamar += other.kamar;
+            registrasi += other.registrasi;
+            harian += other.harian;
+            returObat += other.returObat;
+            resepPulang += other.resepPulang;
+            service += other.service;
+        }
+
+        private double total() {
+            return laborat + radiologi + operasi + obat + ranapDokter + ranapDokterParamedis
+                    + ranapParamedis + ralanDokter + ralanDokterParamedis + ralanParamedis
+                    + tambahan + potongan + kamar + registrasi + harian + returObat
+                    + resepPulang + service;
+        }
+    }
+
+    private void tampilLegacy(){
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)); 
         Valid.tabelKosong(tabMode);
         try{      
