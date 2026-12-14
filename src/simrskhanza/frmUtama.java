@@ -17693,11 +17693,11 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         System.exit(0);
     }//GEN-LAST:event_BtnCancelActionPerformed
 
-    private void cekBox1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cekBox1ActionPerformed
+    private void cekBox1ActionPerformed(java.awt.event.ActionEvent evt) {                                        
         edAdmin.setEchoChar((char) 0);
         edPwd.setEchoChar(cekBox1.isSelected() ? (char) 0 : '•');
         edPwd.repaint();
-    }//GEN-LAST:event_cekBox1ActionPerformed//GEN-LAST:event_cekBox1ActionPerformed
+    }                                                                              
 
     private void cekBox1FocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_cekBox1FocusGained
     // Placeholder bukan isi field; cukup sinkronkan echo password.
