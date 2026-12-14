@@ -79,6 +79,7 @@ public final class DlgCariObat2 extends javax.swing.JDialog {
     private int jml=0,i=0,z=0,row=0;
     private String signa1="1",signa2="1",kdObatSK="",requestJson="",nokunjungan="",URL="",otorisasi,sql="",no_batchcari="", tgl_kadaluarsacari="", 
             no_fakturcari="",aktifkanbatch="no",aktifpcare="no",noresep="",hppfarmasi="",VALIDASIULANGBERIOBAT="",DEPOAKTIFOBAT="",utc="";
+    private boolean refreshInProgress=false,saveEnabledBeforeRefresh=true;
     private WarnaTable2 warna=new WarnaTable2();
     private DlgCariBangsal lokasidepo;
     private WarnaTable2 warna2=new WarnaTable2();
@@ -929,8 +930,7 @@ public final class DlgCariObat2 extends javax.swing.JDialog {
 
     private void BtnAllActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnAllActionPerformed
         TCari.setText("");
-        buatcacheberiobat();
-        BtnCariActionPerformed(evt);
+        refreshData();
 }//GEN-LAST:event_BtnAllActionPerformed
 
     private void BtnAllKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnAllKeyPressed
@@ -1078,17 +1078,20 @@ public final class DlgCariObat2 extends javax.swing.JDialog {
     }//GEN-LAST:event_BtnTambahActionPerformed
 
 private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnSimpanActionPerformed
-        if(VALIDASIULANGBERIOBAT.equals("yes")){
-            for(i=0;i<tbObat.getRowCount();i++){ 
-                if(Valid.SetAngka(tbObat.getValueAt(i,1).toString())>0){
-                    getDataobat(i);
-                } 
-            }   
-            for(i=0;i<tbDetailObatRacikan.getRowCount();i++){ 
-                if(Valid.SetAngka(tbDetailObatRacikan.getValueAt(i,10).toString())>0){
-                    getDatadetailobatracikan(i);
-                }
+        boolean validasiData=true;
+        for(i=0;i<tbObat.getRowCount();i++){
+            if(Valid.SetAngka(tbObat.getValueAt(i,1).toString())>0){
+                validasiData=getDataobat(i) && validasiData;
             }
+        }
+        for(i=0;i<tbDetailObatRacikan.getRowCount();i++){
+            if(Valid.SetAngka(tbDetailObatRacikan.getValueAt(i,10).toString())>0){
+                validasiData=getDatadetailobatracikan(i) && validasiData;
+            }
+        }
+        if(!validasiData){
+            JOptionPane.showMessageDialog(rootPane,"Harga atau stok obat tidak dapat diverifikasi. Silakan refresh daftar obat lalu coba lagi.");
+            return;
         }
         if(TNoRw.getText().trim().equals("")){
             Valid.textKosong(TCari,"Data");
@@ -2004,13 +2007,40 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
     private widget.Table tbObatRacikan;
     // End of variables declaration//GEN-END:variables
 
-    public void tampil() {  
-        runBackground(() ->loadData()); 
+    public void tampil() {
+        refreshData();
     }
     
     private void loadData() {        
         buatcacheberiobat();
-        tampilcacheberiobat();            
+    }
+
+    private void refreshData() {
+        setDataReady(false);
+        SwingUtilities.invokeLater(() -> runBackground(() -> {
+            loadData();
+            SwingUtilities.invokeLater(() -> {
+                tampilcacheberiobat();
+                setDataReady(true);
+            });
+        }));
+    }
+
+    private void setDataReady(boolean ready) {
+        if (!ready) {
+            if (!refreshInProgress) {
+                saveEnabledBeforeRefresh=BtnSimpan.isEnabled();
+            }
+            refreshInProgress=true;
+        } else {
+            refreshInProgress=false;
+        }
+
+        tbObat.setEnabled(ready);
+        TCari.setEnabled(ready);
+        BtnCari.setEnabled(ready);
+        BtnAll.setEnabled(ready);
+        BtnSimpan.setEnabled(ready && saveEnabledBeforeRefresh);
     }
     
     private void buatcacheberiobat(){
@@ -2630,7 +2660,8 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         }            
     }
     
-    private void getDataobat(int data) {        
+    private boolean getDataobat(int data) {
+        boolean valid=true;
         try {              
             stokbarang=0;  
             if(aktifkanbatch.equals("yes")){
@@ -2678,6 +2709,9 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             }
 
             tbObat.setValueAt(stokbarang,data,10);
+            if(!refreshHargaObat(data)){
+                valid=false;
+            }
 
             y=0;
             try {
@@ -2713,7 +2747,79 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             }
         } catch (Exception e) {
             tbObat.setValueAt(0,data,10);
-        } 
+            valid=false;
+        }
+        return valid;
+    }
+
+    private boolean refreshHargaObat(int data) {
+        PreparedStatement psHarga=null;
+        ResultSet rsHarga=null;
+        try {
+            if(aktifkanbatch.equals("yes")){
+                psHarga=koneksi.prepareStatement(
+                    "select h_beli,kelas1,kelas2,kelas3,utama,vip,vvip,beliluar,karyawan,"+hppfarmasi+" as hpp "+
+                    "from data_batch where kode_brng=? and no_batch=? and no_faktur=?");
+                psHarga.setString(1,tbObat.getValueAt(data,2).toString());
+                psHarga.setString(2,tbObat.getValueAt(data,16).toString());
+                psHarga.setString(3,tbObat.getValueAt(data,17).toString());
+            }else{
+                psHarga=koneksi.prepareStatement(
+                    "select h_beli,kelas1,kelas2,kelas3,utama,vip,vvip,beliluar,karyawan,"+hppfarmasi+" as hpp "+
+                    "from databarang where kode_brng=?");
+                psHarga.setString(1,tbObat.getValueAt(data,2).toString());
+            }
+
+            rsHarga=psHarga.executeQuery();
+            if(!rsHarga.next()){
+                return false;
+            }
+
+            double harga;
+            if(kenaikan>0){
+                harga=Valid.roundUp(rsHarga.getDouble("h_beli")*(1+kenaikan),100);
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 1")){
+                harga=rsHarga.getDouble("kelas1");
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 2")){
+                harga=rsHarga.getDouble("kelas2");
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 3")){
+                harga=rsHarga.getDouble("kelas3");
+            }else if(Jeniskelas.getSelectedItem().equals("Utama/BPJS")){
+                harga=rsHarga.getDouble("utama");
+            }else if(Jeniskelas.getSelectedItem().equals("VIP")){
+                harga=rsHarga.getDouble("vip");
+            }else if(Jeniskelas.getSelectedItem().equals("VVIP")){
+                harga=rsHarga.getDouble("vvip");
+            }else if(Jeniskelas.getSelectedItem().equals("Beli Luar")){
+                harga=rsHarga.getDouble("beliluar");
+            }else if(Jeniskelas.getSelectedItem().equals("Karyawan")){
+                harga=rsHarga.getDouble("karyawan");
+            }else{
+                return false;
+            }
+
+            tbObat.setValueAt(harga,data,6);
+            tbObat.setValueAt(rsHarga.getDouble("hpp"),data,12);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Notifikasi Refresh Harga : "+e);
+            return false;
+        } finally {
+            if(rsHarga!=null){
+                try {
+                    rsHarga.close();
+                } catch (Exception e) {
+                    System.out.println("Notifikasi Tutup ResultSet Harga : "+e);
+                }
+            }
+            if(psHarga!=null){
+                try {
+                    psHarga.close();
+                } catch (Exception e) {
+                    System.out.println("Notifikasi Tutup PreparedStatement Harga : "+e);
+                }
+            }
+        }
     }
 
     public JTable getTable(){
@@ -4127,7 +4233,8 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         runBackground(() -> tampilobat2(no_resep));
     }
     
-    private void getDatadetailobatracikan(int data) {       
+    private boolean getDatadetailobatracikan(int data) {
+        boolean valid=true;
         try {
             stokbarang=0;  
             if(aktifkanbatch.equals("yes")){
@@ -4175,6 +4282,9 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             }
 
             tbDetailObatRacikan.setValueAt(stokbarang,data,7);
+            if(!refreshHargaObatRacikan(data)){
+                valid=false;
+            }
             y=0;
             try {
                 y=Double.parseDouble(tbDetailObatRacikan.getValueAt(data,10).toString());
@@ -4189,7 +4299,79 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             tbDetailObatRacikan.setValueAt(0,data,10);
             tbDetailObatRacikan.setValueAt(0,data,11);
             tbDetailObatRacikan.setValueAt(0,data,12);
-        }           
+            valid=false;
+        }
+        return valid;
+    }
+
+    private boolean refreshHargaObatRacikan(int data) {
+        PreparedStatement psHarga=null;
+        ResultSet rsHarga=null;
+        try {
+            if(aktifkanbatch.equals("yes")){
+                psHarga=koneksi.prepareStatement(
+                    "select h_beli,kelas1,kelas2,kelas3,utama,vip,vvip,beliluar,karyawan,"+hppfarmasi+" as hpp "+
+                    "from data_batch where kode_brng=? and no_batch=? and no_faktur=?");
+                psHarga.setString(1,tbDetailObatRacikan.getValueAt(data,1).toString());
+                psHarga.setString(2,tbDetailObatRacikan.getValueAt(data,16).toString());
+                psHarga.setString(3,tbDetailObatRacikan.getValueAt(data,17).toString());
+            }else{
+                psHarga=koneksi.prepareStatement(
+                    "select h_beli,kelas1,kelas2,kelas3,utama,vip,vvip,beliluar,karyawan,"+hppfarmasi+" as hpp "+
+                    "from databarang where kode_brng=?");
+                psHarga.setString(1,tbDetailObatRacikan.getValueAt(data,1).toString());
+            }
+
+            rsHarga=psHarga.executeQuery();
+            if(!rsHarga.next()){
+                return false;
+            }
+
+            double harga;
+            if(kenaikan>0){
+                harga=Valid.roundUp(rsHarga.getDouble("h_beli")*(1+kenaikan),100);
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 1")){
+                harga=rsHarga.getDouble("kelas1");
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 2")){
+                harga=rsHarga.getDouble("kelas2");
+            }else if(Jeniskelas.getSelectedItem().equals("Kelas 3")){
+                harga=rsHarga.getDouble("kelas3");
+            }else if(Jeniskelas.getSelectedItem().equals("Utama/BPJS")){
+                harga=rsHarga.getDouble("utama");
+            }else if(Jeniskelas.getSelectedItem().equals("VIP")){
+                harga=rsHarga.getDouble("vip");
+            }else if(Jeniskelas.getSelectedItem().equals("VVIP")){
+                harga=rsHarga.getDouble("vvip");
+            }else if(Jeniskelas.getSelectedItem().equals("Beli Luar")){
+                harga=rsHarga.getDouble("beliluar");
+            }else if(Jeniskelas.getSelectedItem().equals("Karyawan")){
+                harga=rsHarga.getDouble("karyawan");
+            }else{
+                return false;
+            }
+
+            tbDetailObatRacikan.setValueAt(harga,data,4);
+            tbDetailObatRacikan.setValueAt(rsHarga.getDouble("hpp"),data,5);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Notifikasi Refresh Harga Racikan : "+e);
+            return false;
+        } finally {
+            if(rsHarga!=null){
+                try {
+                    rsHarga.close();
+                } catch (Exception e) {
+                    System.out.println("Notifikasi Tutup ResultSet Harga Racikan : "+e);
+                }
+            }
+            if(psHarga!=null){
+                try {
+                    psHarga.close();
+                } catch (Exception e) {
+                    System.out.println("Notifikasi Tutup PreparedStatement Harga Racikan : "+e);
+                }
+            }
+        }
     }
     
     private void cariBatch() {
