@@ -987,7 +987,6 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel16 = new widget.Label();
         jLabel10 = new widget.Label();
         jLabel11 = new widget.Label();
-        BtnCopy1 = new widget.Button();
         panelPermintaan = new widget.panelisi();
         scrollPane6 = new widget.ScrollPane();
         tbLab = new widget.Table();
@@ -2594,18 +2593,6 @@ public class DlgBilingRanap extends javax.swing.JDialog {
         jLabel11.setPreferredSize(new java.awt.Dimension(95, 23));
         panelBayar.add(jLabel11);
         jLabel11.setBounds(680, 130, 140, 23);
-
-        BtnCopy1.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/copy_light.png"))); // NOI18N
-        BtnCopy1.setToolTipText("Salin Total Tagihan");
-        BtnCopy1.setName("BtnCopy1"); // NOI18N
-        BtnCopy1.setPreferredSize(new java.awt.Dimension(28, 23));
-        BtnCopy1.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                BtnCopy1ActionPerformed(evt);
-            }
-        });
-        panelBayar.add(BtnCopy1);
-        BtnCopy1.setBounds(1280, 60, 30, 30);
 
         scrollPane9.setViewportView(panelBayar);
 
@@ -4937,10 +4924,6 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
         // TODO add your handling code here:
     }//GEN-LAST:event_MnCariPeriksaLabMBActionPerformed
 
-    private void BtnCopy1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnCopy1ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_BtnCopy1ActionPerformed
-
     private void DTPTglActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DTPTglActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_DTPTglActionPerformed
@@ -4972,7 +4955,6 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
     private widget.Button BtnCloseIn;
     private widget.Button BtnCloseIn4;
     private widget.Button BtnCopy;
-    private widget.Button BtnCopy1;
     private widget.Button BtnHapus;
     private widget.Button BtnHapusPotongan;
     private widget.Button BtnKeluar;
