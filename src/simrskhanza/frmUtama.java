@@ -19,6 +19,10 @@ import fungsi.LoginCaptchaPanel;
 import fungsi.LoginFailureDiagnostics;
 import fungsi.LoginSessionGuard;
 import fungsi.LoginSessionMonitor;
+import fungsi.cacheigd;
+import fungsi.cachekasirralan;
+import fungsi.cachekamarinap;
+import fungsi.cacheregistrasi;
 
 import java.awt.Component;
 
@@ -10653,6 +10657,21 @@ public class frmUtama extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_BtnCloseActionPerformed
 
+    /**
+     * Kosongkan cache statis submenu (IGD, kasir ralan, kamar inap, registrasi).
+     * Dipanggil hanya setelah login berhasil (bukaSesiBaru) dan saat logout, supaya:
+     *  - gagal login tidak ikut menghapus cache,
+     *  - data sesi sebelumnya tidak tertahan di memori dan tidak terbawa ke user berikutnya,
+     *  - kegagalan satu reset() tidak menggagalkan login maupun reset cache lainnya.
+     * Buka kunci sesi (loginUlangSesi) sengaja TIDAK memanggil ini karena masih sesi user yang sama.
+     */
+    private void resetCacheSubmenu() {
+        try { cacheigd.reset(); } catch (Exception e) { System.out.println("cacheigd.reset(): "+e); }
+        try { cachekasirralan.reset(); } catch (Exception e) { System.out.println("cachekasirralan.reset(): "+e); }
+        try { cachekamarinap.reset(); } catch (Exception e) { System.out.println("cachekamarinap.reset(): "+e); }
+        try { cacheregistrasi.reset(); } catch (Exception e) { System.out.println("cacheregistrasi.reset(): "+e); }
+    }
+
     private void BtnLogActionPerformed(java.awt.event.ActionEvent evt) {                                       
     FlayMenu.setVisible(false);
 
@@ -10720,6 +10739,7 @@ public class frmUtama extends javax.swing.JFrame {
             lblUser.setText("Log Out");
             BtnMenu.setEnabled(false);
             akses.setLogOut();
+            resetCacheSubmenu();
             isTutup();
             if (kunciSesi != null) kunciSesi.releaseForLogout();
 
@@ -17349,6 +17369,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             else setUserAccess();
             pemantauSesi.start(tiket);
             kunciSesi.start();
+            resetCacheSubmenu();
         } catch (RuntimeException failure) {
             LoginFailureDiagnostics.log(failure);
             pemantauSesi.discard(tiket);
