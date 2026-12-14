@@ -234,6 +234,16 @@ public class DlgKamarInap extends javax.swing.JDialog {
                 tglMeninggal="",noLPManual="",user="";
     }
 
+    private boolean kamarKosongDipilih() {
+        int selectedRow=kamar.getTable().getSelectedRow();
+        if(selectedRow==-1){
+            return false;
+        }
+        String kodeKamar=kamar.getTable().getValueAt(selectedRow,1).toString();
+        String statusKamar=Sequel.cariIsi("select kamar.status from kamar where kamar.kd_kamar=?",kodeKamar);
+        return statusKamar.equalsIgnoreCase("KOSONG");
+    }
+
     private static final class HasilUpdatePulangBPJS {
         private boolean sukses=false;
         private String kode="",pesan="";
@@ -575,6 +585,15 @@ public class DlgKamarInap extends javax.swing.JDialog {
             public void windowClosed(WindowEvent e) {
                 if(akses.getform().equals("DlgKamarInap")){
                     if(kamar.getTable().getSelectedRow()!= -1){   
+                        if(!kamarKosongDipilih()){
+                            JOptionPane.showMessageDialog(DlgKamarInap.this,"Maaf, kamar sudah terisi atau tidak tersedia. Silahkan pilih kamar kosong..!!!!");
+                            if(i==2){
+                                kdkamarpindah.requestFocus();
+                            }else{
+                                kdkamar.requestFocus();
+                            }
+                            return;
+                        }
                         kdkamar.setText(kamar.getTable().getValueAt(kamar.getTable().getSelectedRow(),1).toString());  
                         kdkamarpindah.setText(kamar.getTable().getValueAt(kamar.getTable().getSelectedRow(),1).toString()); 
                         isKmr();
@@ -666,7 +685,11 @@ public class DlgKamarInap extends javax.swing.JDialog {
             public void keyPressed(KeyEvent e) {
                 if(akses.getform().equals("DlgKamarInap")){
                     if(e.getKeyCode()==KeyEvent.VK_SPACE){
-                        kamar.dispose();
+                        if(kamarKosongDipilih()){
+                            kamar.dispose();
+                        }else{
+                            JOptionPane.showMessageDialog(kamar,"Maaf, kamar sudah terisi atau tidak tersedia. Silahkan pilih kamar kosong..!!!!");
+                        }
                     }
                 }
             }

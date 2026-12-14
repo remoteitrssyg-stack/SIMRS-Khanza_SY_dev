@@ -17,6 +17,8 @@ import fungsi.koneksiDB;
 import fungsi.sekuel;
 import fungsi.validasi;
 import fungsi.akses;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.event.KeyEvent;
@@ -103,7 +105,23 @@ public final class DlgKamar extends javax.swing.JDialog {
                  column.setPreferredWidth(100);
             }
         }
-        tbKamar.setDefaultRenderer(Object.class, new WarnaTable());
+        tbKamar.setDefaultRenderer(Object.class, new WarnaTable() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                Component component = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                int modelRow=table.convertRowIndexToModel(row);
+                Object statusKamar = table.getModel().getValueAt(modelRow, 6);
+                if(statusKamar != null){
+                    String status = statusKamar.toString().trim();
+                    if(status.equalsIgnoreCase("ISI")){
+                        component.setBackground(new Color(255,180,180));
+                    }else if(status.equalsIgnoreCase("KOSONG")){
+                        component.setBackground(new Color(210,255,139));
+                    }
+                }
+                return component;
+            }
+        });
 
         TKd.setDocument(new batasInput((byte)15).getKata(TKd));
         TTarif.setDocument(new batasInput((byte)16).getOnlyAngka(TTarif));
@@ -990,6 +1008,7 @@ private void CmbCrIsiItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST
 }//GEN-LAST:event_CmbCrIsiItemStateChanged
 
     private void formWindowOpened(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowOpened
+        load();
         tampil();
     }//GEN-LAST:event_formWindowOpened
 
@@ -1147,12 +1166,13 @@ private void CmbCrIsiItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST
     private void getData() {
         int row=tbKamar.getSelectedRow();
         if(row!= -1){
-            TKd.setText(tbKamar.getValueAt(row,1).toString());
-            kd_bangsal.setText(tbKamar.getValueAt(row,2).toString());
-            TBangsal.setText(tbKamar.getValueAt(row,3).toString());
-            Kelas.setSelectedItem(tbKamar.getValueAt(row,4).toString());
-            TTarif.setText(Valid.SetAngka2(Double.parseDouble(tbKamar.getValueAt(row,5).toString())));
-            CmbStatus.setSelectedItem(tbKamar.getValueAt(row,6).toString());
+            int modelRow=tbKamar.convertRowIndexToModel(row);
+            TKd.setText(tabMode.getValueAt(modelRow,1).toString());
+            kd_bangsal.setText(tabMode.getValueAt(modelRow,2).toString());
+            TBangsal.setText(tabMode.getValueAt(modelRow,3).toString());
+            Kelas.setSelectedItem(tabMode.getValueAt(modelRow,4).toString());
+            TTarif.setText(Valid.SetAngka2(Double.parseDouble(tabMode.getValueAt(modelRow,5).toString())));
+            CmbStatus.setSelectedItem(tabMode.getValueAt(modelRow,6).toString());
         }
 
     }
@@ -1161,6 +1181,8 @@ private void CmbCrIsiItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST
         kdbangsalcari.setText("");
         BangsalCari.setText("");
         CmbCrIsi.setSelectedItem(" ");
+        TCari.setText("");
+        tbKamar.clearSelection();
     }    
 
     public JTable getTable(){

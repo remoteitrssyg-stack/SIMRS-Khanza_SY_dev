@@ -335,11 +335,7 @@ public final class DlgCariBangsal extends javax.swing.JDialog {
 
     private void formWindowOpened(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowOpened
         try {
-            if(Valid.daysOld("./cache/bangsal.iyem")<30){
-                tampil2();
-            }else{
-                tampil();
-            }
+            tampil();
         } catch (Exception e) {
         }
     }//GEN-LAST:event_formWindowOpened
@@ -410,6 +406,8 @@ public final class DlgCariBangsal extends javax.swing.JDialog {
     }
 
     public void emptTeks() {
+        TCari.setText("");
+        tbKamar.clearSelection();
         TCari.requestFocus();
     }
 
