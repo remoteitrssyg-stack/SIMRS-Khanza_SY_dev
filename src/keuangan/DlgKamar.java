@@ -49,7 +49,7 @@ public final class DlgKamar extends javax.swing.JDialog {
     private PreparedStatement ps;
     private ResultSet rs;
     private int i=0;
-    private String asalform="",ubah_status_kamar=Sequel.cariIsi("select set_jam_minimal.ubah_status_kamar from set_jam_minimal");
+    private String asalform="";
 
     /** Creates new form DlgKamar
      * @param parent
@@ -1198,17 +1198,13 @@ private void CmbCrIsiItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST
         kd_bangsal.setEditable(akses.getkamar());
         Kelas.setEnabled(akses.getkamar());        
         asalform=akses.getform();
-        if(akses.getkode().equals("Admin Utama")){
+        boolean adminUtama=akses.getkode().equals("Admin Utama")
+                || akses.getkode().equalsIgnoreCase("admin");
+        BtnEdit.setVisible(adminUtama);
+        BtnEdit.setEnabled(adminUtama);
+        if(adminUtama){
             MnRestore.setEnabled(true);
-            BtnEdit.setEnabled(true);
         }else{
-            if(akses.getkamar()==false){
-                if(ubah_status_kamar.equals("No")){
-                    BtnEdit.setEnabled(false);
-                }else{
-                    BtnEdit.setEnabled(true);
-                }
-            }   
             MnRestore.setEnabled(false);
         }
      }
