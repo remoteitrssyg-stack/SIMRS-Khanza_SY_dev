@@ -1,0 +1,632 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Created with Jaspersoft Studio version 6.8.0.final using JasperReports Library version 6.8.0-2ed8dfabb690ff337a5797129f2cd92902b0c87b  -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="null" pageWidth="612" pageHeight="936" columnWidth="528" leftMargin="42" rightMargin="42" topMargin="28" bottomMargin="28" uuid="b98c6957-7340-483c-9834-702b3e096d12">
+	<property name="ireport.zoom" value="1.5"/>
+	<property name="ireport.x" value="0"/>
+	<property name="ireport.y" value="96"/>
+	<property name="com.jaspersoft.studio.data.sql.SQLQueryDesigner.sash.w1" value="63"/>
+	<property name="com.jaspersoft.studio.data.sql.SQLQueryDesigner.sash.w2" value="926"/>
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="lokal"/>
+	<property name="com.jaspersoft.studio.data.sql.tables" value=""/>
+	<parameter name="namars" class="java.lang.String"/>
+	<parameter name="alamatrs" class="java.lang.String"/>
+	<parameter name="kotars" class="java.lang.String"/>
+	<parameter name="propinsirs" class="java.lang.String"/>
+	<parameter name="kontakrs" class="java.lang.String"/>
+	<parameter name="emailrs" class="java.lang.String"/>
+	<parameter name="logo" class="java.io.InputStream"/>
+	<parameter name="finger" class="java.lang.String"/>
+	<queryString>
+		<![CDATA[]]>
+	</queryString>
+	<field name="nm_dokter" class="java.lang.String">
+		<fieldDescription><![CDATA[]]></fieldDescription>
+	</field>
+	<field name="jk" class="java.lang.String">
+		<fieldDescription><![CDATA[]]></fieldDescription>
+	</field>
+	<field name="nm_pasien" class="java.lang.String">
+		<fieldDescription><![CDATA[]]></fieldDescription>
+	</field>
+	<field name="umur" class="java.lang.String">
+		<fieldDescription><![CDATA[]]></fieldDescription>
+	</field>
+	<field name="alamat" class="java.lang.String">
+		<fieldDescription><![CDATA[]]></fieldDescription>
+	</field>
+	<field name="berat" class="java.lang.String"/>
+	<field name="tinggi" class="java.lang.String"/>
+	<field name="tensi" class="java.lang.String"/>
+	<field name="suhu" class="java.lang.String"/>
+	<field name="kesimpulan" class="java.lang.String"/>
+	<field name="keperluan" class="java.lang.String"/>
+	<field name="butawarna" class="java.lang.String"/>
+	<field name="tanggalsurat" class="java.lang.String"/>
+	<background>
+		<band splitType="Stretch"/>
+	</background>
+	<detail>
+		<band height="394" splitType="Stretch">
+			<image scaleImage="RealHeight" onErrorType="Blank">
+				<reportElement x="-1" y="1" width="76" height="76" uuid="bb92be62-e826-4689-a6bc-b3eef4b548a3"/>
+				<imageExpression><![CDATA[$P{logo}]]></imageExpression>
+			</image>
+			<textField>
+				<reportElement x="610" y="0" width="130" height="17" uuid="016440dc-612e-42ff-b8d9-e4c3df9a3a0e"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="12"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{namars}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="610" y="14" width="130" height="14" uuid="4137e55d-c32d-4348-8ec0-1b55c8b0e3d1"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="9"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{alamatrs}+", "+$P{kotars}+", "+$P{propinsirs}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="610" y="25" width="130" height="14" uuid="7db59fa4-fdc7-4549-83ed-25533f4d35fa"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="9"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{kontakrs}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="610" y="36" width="130" height="15" uuid="4015a2c5-4573-49a9-89ef-38d41be778df"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="9"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA["e-mail: "+$P{emailrs}]]></textFieldExpression>
+			</textField>
+			<line direction="BottomUp">
+				<reportElement x="-1" y="90" width="529" height="1" uuid="47c0365b-84bc-4c09-9f36-cbada6d80ebc"/>
+				<graphicElement>
+					<pen lineWidth="1.25"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="0" y="120" width="528" height="21" uuid="0eac3d93-afe1-40fb-a4b2-743ba65a60d8"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="11" isBold="true" isUnderline="true"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[SURAT KETERANGAN KESEHATAN]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="580" y="210" width="208" height="30" uuid="967da06a-c0f1-4521-8997-17a74dbd5794"/>
+				<textElement textAlignment="Justified">
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Yang bertandatangan di bawah ini, "+$F{nm_dokter}+" dengan mengingat sumpah waktu menerima jabatan bahwa :"]]></textFieldExpression>
+			</textField>
+			<componentElement>
+				<reportElement x="610" y="300" width="187" height="59" isRemoveLineWhenBlank="true" uuid="810f531b-643d-4c63-ba07-cd0e026855db">
+					<property name="com.jaspersoft.studio.unit.width" value="px"/>
+				</reportElement>
+				<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" errorCorrectionLevel="H">
+					<jr:codeExpression><![CDATA[$P{finger}]]></jr:codeExpression>
+				</jr:QRCode>
+			</componentElement>
+			<staticText>
+				<reportElement x="79" y="0" width="449" height="28" uuid="b0545e98-78ad-4bd1-aeb0-bec76ca6d24b"/>
+				<textElement textAlignment="Center">
+					<font fontName="Times New Roman" size="20" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[PEMERINTAH KABUPATEN GOWA]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="79" y="23" width="449" height="25" uuid="db71efcb-1ee8-4acc-af73-4505ce857c90"/>
+				<textElement textAlignment="Center">
+					<font fontName="Times New Roman" size="19" isBold="true" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[RUMAH SAKIT UMUM DAERAH SYEKH YUSUF]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="79" y="48" width="449" height="32" uuid="2465c6ae-be8d-46df-a333-b67ae103bd3f"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="9.5" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Jalan Dr. Wahidin Sudirohusodo Nomor 48 Sungguminasa Telepon (0411) 866536 Fax. (0411) 840892
+Website : rsudsyekhyusuf.com, email : rsugowa_syekhyuruf@yahoo.com, Kode Pos : 92117]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="0" y="136" width="528" height="24" uuid="ac92f15f-91dc-49d5-8fab-265d668e1416"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Nomor  :  "+$F{umur}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="0" y="180" width="528" height="21" uuid="4eef886b-610d-4924-bc30-9915cb636c7f"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Yang bertanda tangan di bawah ini  :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="40" y="210" width="100" height="21" uuid="dffe8b18-9a42-48ce-bfaf-e49d0b3ea4c7"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Nama]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="40" y="231" width="100" height="21" uuid="6d722c24-3e2d-456e-a841-6bf2e639287e"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[NIP]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="40" y="252" width="100" height="21" uuid="255dac06-8655-4a16-84b3-15a33778a15e"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[SIP]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="-1" y="281" width="528" height="21" uuid="19dd35a4-de25-468d-b643-d6391ad52aee"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Dokter Pemerintah Rumah Sakit Umum Daerah Syekh Yusuf Kabupaten Gowa, menerangkan bahwa :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="39" y="310" width="100" height="21" uuid="295e0055-aa26-4794-8fe8-0f4002d31553"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Nama]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="39" y="331" width="100" height="21" uuid="01bdc9c8-4722-404b-9046-efd3f51d6ef4"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Tempat, Tgl. Lahir]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="39" y="352" width="100" height="21" uuid="1c4f7375-2351-4c8e-9bf2-143dc56e38f2"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Pekerjaan]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="39" y="373" width="100" height="21" uuid="b62ff6a5-f645-44ad-a73f-bbec2bc58149"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Alamat]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="140" y="210" width="10" height="21" uuid="8abbeaf4-a7e7-424f-9878-a3b30e33822e"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="140" y="231" width="10" height="21" uuid="d67dfe67-4b09-4762-b612-7423ddef0c8d"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="140" y="252" width="10" height="21" uuid="facbc407-dff7-4ff4-a27d-02aac1811dc6"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="139" y="310" width="10" height="21" uuid="4c7830b7-9095-4bed-adaf-bbef3d003231"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="139" y="331" width="10" height="21" uuid="78666d6e-2dbb-4c5b-b4cb-2d3e3b62cca9"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="139" y="352" width="10" height="21" uuid="946a9133-7d66-4ea4-bf90-c83c71f3a97e"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="139" y="373" width="10" height="21" uuid="cd32ee86-c05c-4781-9458-32dc8d193cac"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+		</band>
+		<band height="871">
+			<staticText>
+				<reportElement x="0" y="157" width="30" height="23" uuid="e96f5cff-82d4-4069-9a3d-b21f920c73b2"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="true"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Ket. :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="92" y="282" width="7" height="6" uuid="8b9fb23a-ca2a-4af8-adab-7e099c45be00"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="100" y="280" width="455" height="18" uuid="4d45f511-5a57-4d46-a7f2-90bcd89baf3d"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{nm_pasien}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="9" y="321" width="83" height="22" uuid="ece38d17-5b66-4491-bb71-0bbd6a928c4a"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Alamat]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="92" y="311" width="7" height="12" uuid="8a6ed2da-dad8-4fdf-963c-8411afdf26ee"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="100" y="323" width="455" height="34" uuid="d95c9e8d-f6d5-4c1e-a46f-7b0b2e146143"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{alamat}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="8" y="391" width="551" height="30" uuid="d2f97094-eb93-4b87-addf-69ec5e7f798a"/>
+				<textElement textAlignment="Justified">
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Pada hari ini telah kami periksa dengan teliti kesehatannya dan berpendapat bahwa kesehatan saudara tersebut pada waktu diperiksa :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="8" y="437" width="550" height="31" uuid="c2ad7c5d-13ab-4fea-93b3-d9f92e2b535a"/>
+				<textElement textAlignment="Justified">
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Demikian surat keterangan ini dibuat dengan sebenar-benarnya untuk dapat digunakan sesuai keperluan.]]></text>
+			</staticText>
+			<textField pattern="" isBlankWhenNull="true">
+				<reportElement x="364" y="459" width="193" height="23" uuid="9fff22c6-4538-42fa-bbd7-7516ffe0fbd2"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{kotars}+", "+$F{tanggalsurat}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="10" y="293" width="83" height="23" uuid="2c0ed963-f3ad-48f5-96ff-759bf98b6aa5"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Umur]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="92" y="296" width="7" height="12" uuid="9c32de19-e22b-4f47-948e-9051466c0682"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="9" y="308" width="83" height="16" uuid="1d42a50e-7436-4d59-a70d-8cbf2a89cafa"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Jenis Kelamin]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="9" y="357" width="83" height="22" uuid="44b1fa11-893c-47c9-9742-4a1b3ae044e9"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Berat badan]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="201" y="359" width="74" height="22" uuid="a3963526-2320-42b2-921d-7b25efa68755"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Tinggi badan]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="9" y="372" width="83" height="22" uuid="9d725348-e248-497b-a8bf-596598a86a33"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Tekanan darah]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="202" y="374" width="73" height="22" uuid="9e273ef7-b48f-41a3-b9df-5e8ec792dc32"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Buta warna]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="92" y="324" width="9" height="12" uuid="91ec7f0f-5812-437d-bc5b-8b0ada8d93ac"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="91" y="360" width="7" height="12" uuid="f9094874-5311-46f1-9b5d-dde6ef5b5512"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="91" y="374" width="7" height="12" uuid="1ad5844c-b496-4d86-80a1-68be20072d95"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="274" y="361" width="7" height="12" uuid="23c82c82-958e-4056-803f-f3f5ee5c0440"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="274" y="376" width="7" height="12" uuid="4a7d2ba6-e2cd-4f0f-af0c-59f01654b28a"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="92" y="284" width="7" height="12" uuid="ce5b48d6-87f1-462d-a6e9-3a9c59066898"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="125" y="358" width="21" height="22" uuid="7b871a94-4e7f-42e8-a77e-6c8383bd0ce2"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[kg]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="156" y="373" width="45" height="22" uuid="338b7360-122a-4bf9-9b28-0edf47ea0f34"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[mmHg]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="306" y="359" width="48" height="22" uuid="95ab7a2e-7c96-424c-9556-27f5f5fe4e34"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[cm]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="100" y="294" width="150" height="24" uuid="e18d2d51-fbd0-4fe2-be1d-ad0cd57cccd2"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{umur}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="100" y="308" width="455" height="15" uuid="b40806ed-8d0f-439b-ac41-aa0da7a0558e"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{jk}.equals("L")? "Laki-Laki":"Perempuan"]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="100" y="358" width="24" height="20" uuid="b5ce0725-c134-43d4-ac4d-4124c4c8b6a0"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{berat}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="100" y="373" width="56" height="24" uuid="a2752479-c7a1-46f2-af85-746bdf371816"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{tensi}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="280" y="360" width="24" height="24" uuid="e573d49d-d158-4a05-a962-83c10b66d77f"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{tinggi}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="8" y="487" width="63" height="22" uuid="28659c8a-5d58-4a01-b05f-e016e1395869"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Keperluan :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="415" y="361" width="7" height="12" uuid="4e135dcf-dd24-4a37-918c-1996f0a96c84"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[:]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="423" y="359" width="31" height="24" uuid="000a6e07-6c72-4a71-82b0-b11497968bb0"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{suhu}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="451" y="359" width="14" height="22" uuid="624327d3-0dfc-4603-bca4-e6026ebf7103"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[C]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="373" y="359" width="41" height="22" uuid="f0f3ccc0-583f-49a4-a1bb-af7b56418315"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Suhu]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="280" y="375" width="100" height="19" uuid="5f690476-85f4-4951-9d67-7fc244c19630"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{butawarna}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="10" y="416" width="545" height="21" uuid="43ad7078-c4fa-4b07-96eb-9f100bf54c19"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{kesimpulan}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="70" y="487" width="274" height="59" uuid="a11010d6-fc99-493d-b55c-307846a74c65"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{keperluan}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="364" y="536" width="192" height="19" uuid="e2eb8a1a-baae-4d0e-be43-343eb2077fc2"/>
+				<textElement textAlignment="Center">
+					<font fontName="Segoe UI" size="11"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{nm_dokter}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="-1" y="16" width="528" height="34" uuid="35ee583b-0e39-4bc5-97d7-bc1d48242574"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Sesuai dengan surat waktu menerima jabatan, telah memeriksa kesehatan yang bersangkutan di atas, berpendapat bahwa orang tersebut dinyatakan :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="86" width="528" height="20" uuid="d66f95e6-21e7-479e-9ae9-caccc6416594"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Surat keterangan ini diberikan untuk :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="137" width="528" height="20" uuid="3a2078fe-0247-4ef8-852a-6e57b34f5069"/>
+				<textElement textAlignment="Left">
+					<font fontName="Segoe UI" size="11" isBold="false" isUnderline="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Demikian Surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="30" y="157" width="80" height="23" uuid="60705162-beec-47a0-a876-7272187e790a"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="true"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Tinggi Badan :]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="30" y="180" width="80" height="23" uuid="e8be0c78-3ee8-4c22-9a89-a71fd6d6e43c"/>
+				<textElement>
+					<font fontName="Segoe UI" size="11" isBold="true"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Berat Badan :]]></text>
+			</staticText>
+		</band>
+	</detail>
+	<summary>
+		<band splitType="Stretch"/>
+	</summary>
+</jasperReport>
