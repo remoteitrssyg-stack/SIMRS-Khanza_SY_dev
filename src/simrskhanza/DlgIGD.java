@@ -73,8 +73,10 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
@@ -180,6 +182,18 @@ import surat.SuratTidakHamil;
 public final class DlgIGD extends javax.swing.JDialog {
     private javax.swing.JMenuItem MnLaporanTindakan;
     private final DefaultTableModel tabMode;
+    private final Set<String> noRawatBelumResume = new HashSet<>();
+    private final Set<String> noRawatSoapTerisi = new HashSet<>();
+    private final Set<String> noRawatBelumTriase = new HashSet<>();
+    private static final Color WARNA_BELUM_RESUME = new Color(0,204,102);
+    private static final Color WARNA_BELUM_TRIASE = new Color(255,165,0);
+    private static final Color WARNA_SOAP_TERISI = new Color(200,0,0);
+    private static final Color WARNA_STATUS_INAP = new Color(210,255,139);
+    private final javax.swing.Icon ikonBelumResume = new SolidCircleIcon(9, WARNA_BELUM_RESUME);
+    private final javax.swing.Icon ikonBelumTriase = new SolidCircleIcon(9, WARNA_BELUM_TRIASE);
+    private final javax.swing.Icon ikonSoapTerisi = new SolidCircleIcon(9, WARNA_SOAP_TERISI);
+    private final javax.swing.Icon ikonStatusInap = new SolidCircleIcon(9, WARNA_STATUS_INAP);
+    private javax.swing.JLabel lblLegendaBelumResume,lblLegendaBelumTriase,lblLegendaSoapTerisi,lblLegendaStatusInap;
     private sekuel Sequel=new sekuel();
     private validasi Valid=new validasi();
     private Connection koneksi=koneksiDB.condb();
@@ -246,6 +260,61 @@ public final class DlgIGD extends javax.swing.JDialog {
     // move vertical print position
     private char[] VERTICAL_PRINT_POSITION = {ESC, 'J', '1'};
 
+    private static final class SolidCircleIcon implements javax.swing.Icon {
+        private final int diameter;
+        private final Color color;
+
+        private SolidCircleIcon(int diameter, Color color) {
+            this.diameter = diameter;
+            this.color = color;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return diameter;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return diameter;
+        }
+
+        @Override
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.fillOval(x, y, diameter, diameter);
+            g2.dispose();
+        }
+    }
+
+    private static final class CompoundIcon implements javax.swing.Icon {
+        private final javax.swing.Icon pertama;
+        private final javax.swing.Icon kedua;
+
+        private CompoundIcon(javax.swing.Icon pertama, javax.swing.Icon kedua) {
+            this.pertama = pertama;
+            this.kedua = kedua;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return pertama.getIconWidth() + 3 + kedua.getIconWidth();
+        }
+
+        @Override
+        public int getIconHeight() {
+            return Math.max(pertama.getIconHeight(), kedua.getIconHeight());
+        }
+
+        @Override
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            pertama.paintIcon(c, g, x, y);
+            kedua.paintIcon(c, g, x + pertama.getIconWidth() + 3, y);
+        }
+    }
+
     /** Creates new form DlgReg
      * @param parent
      * @param modal */
@@ -254,6 +323,7 @@ public final class DlgIGD extends javax.swing.JDialog {
         initComponents();
         initLaporanTindakan();
         initIGD();
+        aturLegendaWarna();
 
         this.setLocation(8,1);
         setSize(885,674);
@@ -344,10 +414,58 @@ public final class DlgIGD extends javax.swing.JDialog {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
                 Component component = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 Object statusInap = table.getValueAt(row, 22);
+                Object noRawat = table.getValueAt(row, 2);
                 if(statusInap != null && statusInap.toString().equals("1")){
-                    component.setBackground(new Color(210,255,139));
+                    component.setBackground(WARNA_STATUS_INAP);
+                    component.setForeground(new Color(50,50,50));
+                }else if(noRawat != null && noRawatSoapTerisi.contains(String.valueOf(noRawat))){
+                    component.setBackground(WARNA_SOAP_TERISI);
+                    component.setForeground(new Color(255,230,230));
+                }else{
+                    component.setForeground(new Color(50,50,50));
                 }
                 return component;
+            }
+        });
+        final javax.swing.table.TableCellRenderer rendererNoRM = tbPetugas.getDefaultRenderer(Object.class);
+        tbPetugas.getColumnModel().getColumn(7).setCellRenderer(new javax.swing.table.TableCellRenderer() {
+            private final javax.swing.JLabel labelNoRM = new javax.swing.JLabel();
+
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+                Component componentDasar = rendererNoRM.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                if(componentDasar instanceof javax.swing.JLabel){
+                    javax.swing.JLabel labelDasar = (javax.swing.JLabel) componentDasar;
+                    labelNoRM.setOpaque(true);
+                    labelNoRM.setFont(labelDasar.getFont());
+                    labelNoRM.setForeground(labelDasar.getForeground());
+                    labelNoRM.setBackground(labelDasar.getBackground());
+                    labelNoRM.setBorder(labelDasar.getBorder());
+                    labelNoRM.setHorizontalAlignment(labelDasar.getHorizontalAlignment());
+                    labelNoRM.setVerticalAlignment(labelDasar.getVerticalAlignment());
+                    labelNoRM.setEnabled(labelDasar.isEnabled());
+                }
+                labelNoRM.setText(value == null ? "" : String.valueOf(value));
+                labelNoRM.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+                labelNoRM.setIconTextGap(3);
+                Object nilaiNoRawat = table.getValueAt(row, 2);
+                if(nilaiNoRawat != null){
+                    String noRawat = String.valueOf(nilaiNoRawat);
+                    boolean belumResume = noRawatBelumResume.contains(noRawat);
+                    boolean belumTriase = noRawatBelumTriase.contains(noRawat);
+                    if(belumResume && belumTriase){
+                        labelNoRM.setIcon(new CompoundIcon(ikonBelumResume, ikonBelumTriase));
+                    }else if(belumResume){
+                        labelNoRM.setIcon(ikonBelumResume);
+                    }else if(belumTriase){
+                        labelNoRM.setIcon(ikonBelumTriase);
+                    }else{
+                        labelNoRM.setIcon(null);
+                    }
+                }else{
+                    labelNoRM.setIcon(null);
+                }
+                return labelNoRM;
             }
         });
 
@@ -5104,6 +5222,7 @@ public final class DlgIGD extends javax.swing.JDialog {
                     KdDokter.getText(),TDokter.getText(),TNoRM.getText(),TPasien.getText(),JK.getText(),umur+" "+sttsumur,"IGD",TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),Valid.SetAngka(biaya),
                     TStatus.getText(),nmpnj.getText(),"Belum",kdpnj.getText(),"Belum Bayar"
                 });
+                noRawatBelumResume.add(TNoRw.getText());
                 emptTeks(); 
             }
             
@@ -6853,6 +6972,9 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         cacheigd.SetTanggalAwal(DTPCari1.getDate());
         cacheigd.SetTanggalAkhir(DTPCari2.getDate());
         cacheigd.SetKeyWord(TCari.getText());
+        cacheigd.setNoRawatBelumResume(noRawatBelumResume);
+        cacheigd.setNoRawatSoapTerisi(noRawatSoapTerisi);
+        cacheigd.setNoRawatBelumTriase(noRawatBelumTriase);
         cacheigd.clearDataPasien();
         
         for (int i = 0; i < tabMode.getRowCount(); i++) {
@@ -6878,6 +7000,12 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         }
         
         if(!cacheigd.getDataPasien().isEmpty()){
+            noRawatBelumResume.clear();
+            noRawatBelumResume.addAll(cacheigd.getNoRawatBelumResume());
+            noRawatSoapTerisi.clear();
+            noRawatSoapTerisi.addAll(cacheigd.getNoRawatSoapTerisi());
+            noRawatBelumTriase.clear();
+            noRawatBelumTriase.addAll(cacheigd.getNoRawatBelumTriase());
             for (Object[] baris : cacheigd.getDataPasien()) {
                 tabMode.addRow(baris);
             }
@@ -11418,12 +11546,36 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         
     }
 
+    private void aturLegendaWarna(){
+        lblLegendaBelumResume = buatLegenda(lblLegendaBelumResume,"lblLegendaBelumResume","Belum Ada Resume",ikonBelumResume,135);
+        lblLegendaBelumTriase = buatLegenda(lblLegendaBelumTriase,"lblLegendaBelumTriase","Belum Ada Data Triase",ikonBelumTriase,150);
+        lblLegendaSoapTerisi = buatLegenda(lblLegendaSoapTerisi,"lblLegendaSoapTerisi","SOAP/CPPT Sudah Terisi",ikonSoapTerisi,160);
+        lblLegendaStatusInap = buatLegenda(lblLegendaStatusInap,"lblLegendaStatusInap","Status Inap",ikonStatusInap,105);
+        panelGlass6.revalidate();
+        panelGlass6.repaint();
+    }
+
+    private javax.swing.JLabel buatLegenda(javax.swing.JLabel label,String nama,String teks,javax.swing.Icon ikon,int lebar){
+        if(label == null){
+            label = new javax.swing.JLabel(teks, ikon, javax.swing.SwingConstants.LEFT);
+            label.setName(nama);
+            label.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 11));
+            label.setIconTextGap(3);
+            label.setPreferredSize(new java.awt.Dimension(lebar, 23));
+            panelGlass6.add(label);
+        }
+        return label;
+    }
+
     private void tampil() {
         if(pencarianBerjalan){
             pencarianUlang=true;
         }else{
             pencarianBerjalan=true;
             Valid.tabelKosong(tabMode);
+            noRawatBelumResume.clear();
+            noRawatSoapTerisi.clear();
+            noRawatBelumTriase.clear();
             final String cari = TCari.getText().trim();
             final String tanggal1 = Valid.SetTgl(DTPCari1.getSelectedItem()+"");
             final String tanggal2 = Valid.SetTgl(DTPCari2.getSelectedItem()+"");
@@ -11438,7 +11590,10 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
                                "reg_periksa.kd_dokter,dokter.nm_dokter,reg_periksa.no_rkm_medis,pasien.nm_pasien,pasien.jk,concat(reg_periksa.umurdaftar,' ',reg_periksa.sttsumur)as umur,poliklinik.nm_poli,"+
                                "reg_periksa.p_jawab,reg_periksa.almt_pj,reg_periksa.hubunganpj,reg_periksa.biaya_reg,reg_periksa.stts_daftar,penjab.png_jawab,reg_periksa.stts,reg_periksa.kd_pj,reg_periksa.status_bayar,"+
                                "coalesce(bsr.no_sep,'') as no_sep,"+
-                               "exists(select 1 from kamar_inap where kamar_inap.no_rawat=reg_periksa.no_rawat) as status_inap "+
+                               "exists(select 1 from kamar_inap where kamar_inap.no_rawat=reg_periksa.no_rawat) as status_inap,"+
+                               "if(not exists(select 1 from resume_pasien where resume_pasien.no_rawat=reg_periksa.no_rawat),'1','0') as belum_resume,"+
+                               "exists(select 1 from pemeriksaan_ralan where pemeriksaan_ralan.no_rawat=reg_periksa.no_rawat) as soap_terisi,"+
+                               "if(not exists(select 1 from data_triase_igd where data_triase_igd.no_rawat=reg_periksa.no_rawat),'1','0') as belum_triase "+
                                "from reg_periksa inner join dokter inner join pasien inner join poliklinik inner join penjab "+
                                "on reg_periksa.kd_dokter=dokter.kd_dokter and reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
                                "and reg_periksa.kd_pj=penjab.kd_pj and reg_periksa.kd_poli=poliklinik.kd_poli "+
@@ -11466,7 +11621,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
                                 rsCari.getString(5),rsCari.getString(6),rsCari.getString(7),rsCari.getString(8),rsCari.getString(9),
                                 rsCari.getString(10),rsCari.getString(11),rsCari.getString(12),rsCari.getString(13),rsCari.getString(14),
                                 rsCari.getDouble(15),rsCari.getString(16),rsCari.getString(17),rsCari.getString(18),
-                                rsCari.getString("kd_pj"),rsCari.getString("status_bayar"),rsCari.getString("no_sep"),rsCari.getString("status_inap")
+                                rsCari.getString("kd_pj"),rsCari.getString("status_bayar"),rsCari.getString("no_sep"),rsCari.getString("status_inap"),
+                                rsCari.getString("belum_resume"),rsCari.getString("soap_terisi"),rsCari.getString("belum_triase")
                             });
                         }
                     } catch (Exception e) {
@@ -11490,7 +11646,18 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
                 protected void process(List<Object[]> data) {
                     for (Object[] row : data) {
                         row[15]=Valid.SetAngka((Double) row[15]);
-                        tabMode.addRow(row);
+                        if("1".equals(row[23])){
+                            noRawatBelumResume.add(String.valueOf(row[2]));
+                        }
+                        if("1".equals(row[24])){
+                            noRawatSoapTerisi.add(String.valueOf(row[2]));
+                        }
+                        if("1".equals(row[25])){
+                            noRawatBelumTriase.add(String.valueOf(row[2]));
+                        }
+                        Object[] baris = new Object[23];
+                        System.arraycopy(row, 0, baris, 0, 23);
+                        tabMode.addRow(baris);
                     }
                 }
 
