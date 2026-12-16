@@ -20,6 +20,7 @@ import fungsi.LoginFailureDiagnostics;
 import fungsi.LoginSessionGuard;
 import fungsi.LoginSessionMonitor;
 import fungsi.cacheigd;
+import fungsi.cacheigd2;
 import fungsi.cachekasirralan;
 import fungsi.cachekamarinap;
 import fungsi.cacheregistrasi;
@@ -5447,6 +5448,8 @@ public class frmUtama extends javax.swing.JFrame {
             }
         });
 
+        btnIGD2 = buatTombolIGD2();
+
         btnBarcodeRalan.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/Barcode-Rawat-Jalan.png"))); // NOI18N
         btnBarcodeRalan.setText("Rawat Jalan");
         btnBarcodeRalan.setIconTextGap(0);
@@ -9352,6 +9355,9 @@ public class frmUtama extends javax.swing.JFrame {
         });
         panelKiri.add(btnToolIGD);
 
+        btnToolIGD2 = buatTombolToolIGD2();
+        panelKiri.add(btnToolIGD2);
+
         jSeparator5.setForeground(new java.awt.Color(0, 0, 0));
         jSeparator5.setOrientation(javax.swing.SwingConstants.VERTICAL);
         jSeparator5.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(153, 153, 153)));
@@ -10667,6 +10673,7 @@ public class frmUtama extends javax.swing.JFrame {
      */
     private void resetCacheSubmenu() {
         try { cacheigd.reset(); } catch (Exception e) { System.out.println("cacheigd.reset(): "+e); }
+        try { cacheigd2.reset(); } catch (Exception e) { System.out.println("cacheigd2.reset(): "+e); }
         try { cachekasirralan.reset(); } catch (Exception e) { System.out.println("cachekasirralan.reset(): "+e); }
         try { cachekamarinap.reset(); } catch (Exception e) { System.out.println("cachekamarinap.reset(): "+e); }
         try { cacheregistrasi.reset(); } catch (Exception e) { System.out.println("cacheregistrasi.reset(): "+e); }
@@ -10727,7 +10734,8 @@ public class frmUtama extends javax.swing.JFrame {
             BtnToolReg.setEnabled(false);
             BtnToolKamnap.setEnabled(false);
             BtnToolKasir.setEnabled(false);
-            btnToolIGD.setEnabled(false);               
+            btnToolIGD.setEnabled(false);
+            btnToolIGD2.setEnabled(false);
 //            MnGantiPassword.setEnabled(false);
 //            MnPengajuanCutiPegawai.setEnabled(false);
 
@@ -12366,6 +12374,10 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         btnIGDActionPerformed(evt);
     }//GEN-LAST:event_btnToolIGDActionPerformed
 
+    private void btnToolIGD2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnToolIGD2ActionPerformed
+        btnIGD2ActionPerformed(evt);
+    }//GEN-LAST:event_btnToolIGD2ActionPerformed
+
     private void btnTagihanRalanPerhariActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTagihanRalanPerhariActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
@@ -12513,6 +12525,59 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnIGDActionPerformed
+
+    private void btnIGD2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnIGD2ActionPerformed
+        isTutup();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        DlgIGD2 igd=new DlgIGD2(this,false);
+        igd.emptTeks();
+        igd.isCek();
+        igd.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        igd.setLocationRelativeTo(PanelUtama);
+        igd.setVisible(true);
+        DlgHome.dispose();
+        this.setCursor(Cursor.getDefaultCursor());
+    }//GEN-LAST:event_btnIGD2ActionPerformed
+    private widget.ButtonBig buatTombolIGD2() {
+        widget.ButtonBig b = new widget.ButtonBig();
+        b.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/Iconigd.png"))); // NOI18N
+        b.setText("IGDM");
+        b.setIconTextGap(0);
+        b.setName("btnIGD2"); // NOI18N
+        b.setPreferredSize(new java.awt.Dimension(200, 90));
+        b.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnIGD2ActionPerformed(evt);
+            }
+        });
+        return b;
+    }
+
+    private widget.ButtonBig buatTombolToolIGD2() {
+        widget.ButtonBig b = new widget.ButtonBig();
+        b.setBackground(new java.awt.Color(240, 240, 240));
+        b.setBorder(null);
+        b.setForeground(new java.awt.Color(0, 0, 0));
+        b.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/iloveimg-resized16/doctor.png"))); // NOI18N
+        b.setText("IGDM");
+        b.setToolTipText("IGDM");
+        b.setEnabled(false);
+        b.setFocusable(false);
+        b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        b.setIconTextGap(8);
+        b.setInheritsPopupMenu(true);
+        b.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        b.setName("btnToolIGD2"); // NOI18N
+        b.setPreferredSize(new java.awt.Dimension(70, 27));
+        b.setRolloverIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/iloveimg-resized18/doctor.png"))); // NOI18N
+        b.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnToolIGD2ActionPerformed(evt);
+            }
+        });
+        return b;
+    }
+
 
     private void MnBelumDatang1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnBelumDatang1ActionPerformed
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
@@ -17535,6 +17600,7 @@ private void setAdminAccess() {
     BtnToolKamnap.setEnabled(true);
     BtnToolKasir.setEnabled(true);
     btnToolIGD.setEnabled(true);
+    btnToolIGD2.setEnabled(true);
     btnPermintaanLab.setEnabled(true);
     btnPermintaanLabPA.setEnabled(true);
     btnPermintaanLabMB.setEnabled(true);
@@ -17587,6 +17653,7 @@ private void setConditionalAccess() {
     btnPermintaanLabPA.setEnabled(akses.getpemeriksaan_lab_pa());
     btnPermintaanLabMB.setEnabled(akses.getpemeriksaan_lab_mb());
     btnToolIGD.setEnabled(akses.getigd());
+    btnToolIGD2.setEnabled(akses.getigd());
     btnLaboratorium.setEnabled(akses.getperiksa_lab());
     btnLaboratoriumPA.setEnabled(akses.getpemeriksaan_lab_pa());
     btnLaboratoriumMB.setEnabled(akses.getpemeriksaan_lab_mb());
@@ -17613,6 +17680,7 @@ private void resetLoginFields() {
     MnGantiPassword.setEnabled(false);
     MnPengajuanCutiPegawai.setEnabled(false);
     btnToolIGD.setEnabled(false);
+    btnToolIGD2.setEnabled(false);
     btnPermintaanLab.setEnabled(false);
     btnPermintaanLabPA.setEnabled(false);
     btnPermintaanLabMB.setEnabled(false);
@@ -25546,6 +25614,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
     private widget.ButtonBig btnICD;
     private widget.ButtonBig btnICD9;
     private widget.ButtonBig btnIGD;
+    private widget.ButtonBig btnIGD2;
     private widget.ButtonBig btnInaCBGCoderNIK;
     private widget.ButtonBig btnInaCBGKlaimBaruManual;
     private widget.ButtonBig btnInaCBGKlaimBaruManual2;
@@ -25844,6 +25913,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
     private widget.ButtonBig btnTindakanRalan;
     private widget.ButtonBig btnTindakanRanap;
     private widget.ButtonBig btnToolIGD;
+    private widget.ButtonBig btnToolIGD2;
     private widget.ButtonBig btnToolLab;
     private widget.ButtonBig btnToolRad;
     private widget.ButtonBig btnTracker;
@@ -26101,7 +26171,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             internalFrame1.setSize(new Dimension(PanelUtama.getWidth(),44));
             return;
         }
-        if(internalFrame1.getWidth()<(BtnMenu.getWidth()+BtnToolReg.getWidth()+btnToolIGD.getWidth()+
+        if(internalFrame1.getWidth()<(BtnMenu.getWidth()+BtnToolReg.getWidth()+btnToolIGD.getWidth()+btnToolIGD2.getWidth()+
                 btnToolLab.getWidth()+btnToolRad.getWidth()+BtnToolJualObat.getWidth()+BtnToolKamnap.getWidth()+
                 BtnToolKasir.getWidth()+BtnLog.getWidth()+8)){
             internalFrame1.setSize(new Dimension(PanelUtama.getWidth(),90));
@@ -26197,6 +26267,8 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             
             if(akses.getigd()==true){
                 Panelmenu.add(btnIGD);  
+                jmlmenu++;
+                Panelmenu.add(btnIGD2);  
                 jmlmenu++;
             }               
 
@@ -31683,6 +31755,8 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         if(akses.getigd()==true){
             Panelmenu.add(btnIGD);  
             jmlmenu++;
+            Panelmenu.add(btnIGD2);  
+            jmlmenu++;
         }               
 
         if(akses.gettindakan_ralan()==true){
@@ -37146,6 +37220,10 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         if(akses.getigd()==true){
             if(btnIGD.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
                 Panelmenu.add(btnIGD);  
+                jmlmenu++;
+            }
+            if(btnIGD2.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
+                Panelmenu.add(btnIGD2);  
                 jmlmenu++;
             }                
         }               
