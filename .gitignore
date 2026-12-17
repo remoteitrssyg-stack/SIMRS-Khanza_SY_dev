@@ -11,3 +11,6 @@ dataupdate.zip
 /build
 /build/classes/bridging
 /build/classes
+/cache
+/cache
+*.iyem
