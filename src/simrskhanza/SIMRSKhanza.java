@@ -279,14 +279,45 @@ private static void performAutoUpdate(String serverVersion) {
         }
 
         if (!latestVersion.equals(localVersion)) {
-            updateForm.updateStatus("Mengunduh pembaruan...");
             String zipFilePath = destinationDir + "/dataupdate.zip";
 
+            // Unduh -> periksa integritas -> ekstrak, dengan percobaan ulang.
+            // Menangani unduhan yang terpotong/rusak tanpa langsung jatuh ke versi lama.
+            final int maksPercobaan = 3;
+            IOException kegagalanTerakhir = null;
+            boolean ekstrakBerhasil = false;
+
+            for (int percobaan = 1; percobaan <= maksPercobaan && !ekstrakBerhasil; percobaan++) {
+                try {
+                    updateForm.updateStatus(percobaan == 1
+                            ? "Mengunduh pembaruan..."
+                            : "Mengunduh ulang pembaruan (percobaan " + percobaan + "/" + maksPercobaan + ")...");
+                    downloadFileWithProgress(URLSERVER + "/dataupdate.zip", zipFilePath);
+
+                    updateForm.updateStatus("Memeriksa integritas berkas pembaruan...");
+                    verifyZipIntegrity(zipFilePath);
+
+                    updateForm.updateStatus("Mengekstrak data...");
+                    hapusRekursif(new File(extractedDirPath));
+                    unzipWithProgress(zipFilePath, extractedDirPath);
+                    ekstrakBerhasil = true;
+                } catch (IOException e) {
+                    kegagalanTerakhir = e;
+                    logError("Percobaan " + percobaan + " dari " + maksPercobaan + " gagal: " + e.getMessage());
+                    hapusRekursif(new File(zipFilePath)); // buang berkas rusak sebelum mengunduh ulang
+                }
+            }
+
+            if (!ekstrakBerhasil) {
+                logError("Gagal memperbarui setelah " + maksPercobaan + " percobaan. "
+                        + "Berkas dataupdate.zip di server kemungkinan rusak. Pesan terakhir: "
+                        + (kegagalanTerakhir == null ? "-" : kegagalanTerakhir.getMessage()));
+                updateForm.updateStatus("Pembaruan gagal (berkas pembaruan rusak), memuat versi lama...");
+                runMainApplication(); // Fallback otomatis
+                return;
+            }
+
             try {
-                downloadFileWithProgress(URLSERVER + "/dataupdate.zip", zipFilePath);
-                updateForm.updateStatus("Mengekstrak data...");
-                hapusRekursif(new File(extractedDirPath));
-                unzipWithProgress(zipFilePath, extractedDirPath);
                 applyUpdate(extractedDirPath);
                 updateApplied = true; // JAR sudah dikembalikan/diganti -> harus relaunch proses baru
                 updateLocalVersion(localVersionPath, latestVersion);
@@ -295,7 +326,7 @@ private static void performAutoUpdate(String serverVersion) {
                 hapusRekursif(new File(extractedDirPath));
                 new File(zipFilePath).delete();
             } catch (IOException e) {
-                logError("Gagal memperbarui: " + e.getMessage());
+                logError("Gagal menerapkan pembaruan: " + e.getMessage());
                 updateForm.updateStatus("Pembaruan gagal, memuat versi lama...");
                 runMainApplication(); // Fallback otomatis
                 return;
@@ -440,6 +471,31 @@ private static void logSuccess(String message) {
                     final int prog = progress;
                     SwingUtilities.invokeLater(() -> updateForm.updateProgress(prog));
                 }
+            }
+
+            // Validasi: berkas harus terunduh utuh. Bila koneksi terputus di tengah jalan,
+            // jumlah byte yang diterima akan lebih kecil dari Content-Length.
+            if (fileSize >= 0 && totalBytesRead != fileSize) {
+                throw new IOException("Unduhan tidak lengkap: " + totalBytesRead
+                        + " dari " + fileSize + " byte.");
+            }
+        }
+    }
+
+    /**
+     * Memastikan seluruh entri di dalam berkas zip dapat dibaca sampai habis.
+     * Mendeteksi berkas pembaruan yang rusak/terpotong SEBELUM diekstrak, sehingga
+     * kegagalan tidak merusak sebagian berkas aplikasi.
+     */
+    private static void verifyZipIntegrity(String zipFilePath) throws IOException {
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFilePath))) {
+            ZipEntry zipEntry;
+            byte[] buffer = new byte[8192];
+            while ((zipEntry = zis.getNextEntry()) != null) {
+                while (zis.read(buffer) > 0) {
+                    // Membaca seluruh entri untuk memicu ZipException bila berkas rusak.
+                }
+                zis.closeEntry();
             }
         }
     }
