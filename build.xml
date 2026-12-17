@@ -75,18 +75,38 @@
          Folder ini wajib ada di working directory agar aplikasi
          dapat menemukan setting (database.xml), laporan (.jasper),
          cache, dan gambar. -->
-    <target name="-post-jar">
-        <copy todir="${dist.dir}/setting">
-            <fileset dir="setting"/>
-        </copy>
-        <copy todir="${dist.dir}/report">
-            <fileset dir="report"/>
-        </copy>
-        <copy todir="${dist.dir}/cache">
-            <fileset dir="cache"/>
-        </copy>
-        <copy todir="${dist.dir}/gambar">
-            <fileset dir="gambar"/>
-        </copy>
-    </target>
+ <target name="-post-jar">
+
+    <copy todir="${dist.dir}/suara">
+        <fileset dir="suara"/>
+    </copy>
+
+    <copy todir="${dist.dir}/setting">
+        <fileset dir="setting"/>
+    </copy>
+
+    <copy todir="${dist.dir}/report">
+        <fileset dir="report"/>
+    </copy>
+
+    <copy todir="${dist.dir}/cache">
+        <fileset dir="cache"/>
+    </copy>
+    
+    <copy todir="${dist.dir}">
+        <fileset dir=".">
+            <include name="SIMRS.bat"/>
+            <include name="SIMRS.cmd"/>
+        </fileset>
+    </copy>
+
+    <copy todir="${dist.dir}/settingupdate">
+        <fileset dir="settingupdate"/>
+    </copy>
+
+    <copy todir="${dist.dir}/gambar">
+        <fileset dir="gambar"/>
+    </copy>
+
+</target>
 </project>
