@@ -8,3 +8,6 @@ serverupdate.zip
 
 dataupdate.zip
 /build
+/build
+/build/classes/bridging
+/build/classes
