@@ -1145,10 +1145,21 @@ public class frmUtama extends javax.swing.JFrame {
     private final validasi Valid=new validasi();
 //    private static DlgKasirRalan kasirralan;
 //    private static DlgReg reg;
-    private final DlgKasirRalan kasirralan=new DlgKasirRalan(this,false);
-    private final DlgReg reg=new DlgReg(this,false);
-    private final INACBGHybrid inacbgklaim=new INACBGHybrid(this,false);
-    private final INACBGCariCoderNIK cariNIK=new INACBGCariCoderNIK(this,false);
+    // Dialog berat dipra-muat eager di background setelah jendela utama tampil
+    // (lihat praMuatDialogBerat), agar startup tetap cepat namun dialog sudah
+    // siap saat menu diklik.
+    private DlgKasirRalan kasirralanCache;
+    private DlgReg regCache;
+    private INACBGHybrid inacbgklaimCache;
+    private INACBGCariCoderNIK cariNIKCache;
+    private DlgIGD igdCache;
+    private DlgIGD2 igd2Cache;
+    private RMRiwayatPerawatan resumeCache;
+    private DlgRawatJalan rawatJalanCache;
+    private DlgCariPeriksaLab periksaLabCache;
+    private DlgRHJmDokter rhJmDokterCache;
+    private DlgDetailJMDokter detailJMDokterCache;
+    private DlgDetailTindakan detailTindakanCache;
     private static frmUtama myInstance;
     private PreparedStatement ps;
     private ResultSet rs;
@@ -2992,6 +3003,161 @@ public class frmUtama extends javax.swing.JFrame {
         if (startupProgress != null) startupProgress.update(percent, message);
     }
 
+    // Listener tabel dialog cari NIK dipasang saat dialog pertama kali dibuat.
+    private java.awt.event.KeyListener listenerCariNIK;
+
+    private void simpanListenerCariNIK(java.awt.event.KeyListener l) {
+        listenerCariNIK = l;
+    }
+
+    // Kunci agar dialog berat tidak dibuat dua kali saat pra-muat berjalan
+    // bersamaan dengan pemakaian dari menu.
+    private final Object kunciDialogBerat = new Object();
+
+    private DlgKasirRalan kasirralan() {
+        synchronized (kunciDialogBerat) {
+            if (kasirralanCache == null) {
+                kasirralanCache = new DlgKasirRalan(this, false);
+            }
+            return kasirralanCache;
+        }
+    }
+
+    private DlgReg reg() {
+        synchronized (kunciDialogBerat) {
+            if (regCache == null) {
+                regCache = new DlgReg(this, false);
+            }
+            return regCache;
+        }
+    }
+
+    private INACBGHybrid inacbgklaim() {
+        synchronized (kunciDialogBerat) {
+            if (inacbgklaimCache == null) {
+                inacbgklaimCache = new INACBGHybrid(this, false);
+            }
+            return inacbgklaimCache;
+        }
+    }
+
+    private INACBGCariCoderNIK cariNIK() {
+        synchronized (kunciDialogBerat) {
+            if (cariNIKCache == null) {
+                cariNIKCache = new INACBGCariCoderNIK(this, false);
+                if (listenerCariNIK != null) {
+                    cariNIKCache.getTable().addKeyListener(listenerCariNIK);
+                }
+            }
+            return cariNIKCache;
+        }
+    }
+
+    private DlgIGD igd() {
+        synchronized (kunciDialogBerat) {
+            if (igdCache == null) {
+                igdCache = new DlgIGD(this, false);
+            }
+            return igdCache;
+        }
+    }
+
+    private DlgIGD2 igd2() {
+        synchronized (kunciDialogBerat) {
+            if (igd2Cache == null) {
+                igd2Cache = new DlgIGD2(this, false);
+            }
+            return igd2Cache;
+        }
+    }
+
+    private RMRiwayatPerawatan resume() {
+        synchronized (kunciDialogBerat) {
+            if (resumeCache == null) {
+                resumeCache = new RMRiwayatPerawatan(this, false);
+                // Dipakai ulang: menutup dialog hanya menyembunyikannya sehingga
+                // bisa dibuka kembali tanpa membangun ulang seluruh komponen.
+                resumeCache.setGunaUlang(true);
+            }
+            return resumeCache;
+        }
+    }
+
+    private DlgRawatJalan rawatJalan() {
+        synchronized (kunciDialogBerat) {
+            if (rawatJalanCache == null) {
+                rawatJalanCache = new DlgRawatJalan(null, true);
+            }
+            return rawatJalanCache;
+        }
+    }
+
+    private DlgCariPeriksaLab periksaLab() {
+        synchronized (kunciDialogBerat) {
+            if (periksaLabCache == null) {
+                periksaLabCache = new DlgCariPeriksaLab(this, false);
+            }
+            return periksaLabCache;
+        }
+    }
+
+    // Dialog laporan: sengaja tidak dipraload (jarang dibuka) agar splash tetap
+    // ringan, tetapi instance disimpan supaya buka berikutnya tidak membangun
+    // ulang seluruh komponen.
+    private DlgRHJmDokter rhJmDokter() {
+        synchronized (kunciDialogBerat) {
+            if (rhJmDokterCache == null) {
+                rhJmDokterCache = new DlgRHJmDokter(this, false);
+            }
+            return rhJmDokterCache;
+        }
+    }
+
+    private DlgDetailJMDokter detailJMDokter() {
+        synchronized (kunciDialogBerat) {
+            if (detailJMDokterCache == null) {
+                detailJMDokterCache = new DlgDetailJMDokter(this, false);
+            }
+            return detailJMDokterCache;
+        }
+    }
+
+    private DlgDetailTindakan detailTindakan() {
+        synchronized (kunciDialogBerat) {
+            if (detailTindakanCache == null) {
+                detailTindakanCache = new DlgDetailTindakan(this, false);
+            }
+            return detailTindakanCache;
+        }
+    }
+
+    // Eager: seluruh dialog berat dibuat penuh lebih dulu di layar splash
+    // (dipanggil dari thread latar saat splash masih tampil), sehingga saat
+    // aplikasi terbuka seluruh modul sudah siap dipakai. Progres tiap modul
+    // dilaporkan ke splash beserta keterangan apa yang sedang dibangun.
+    // Panggil dari thread latar (bukan EDT) karena metode ini berjalan sinkron.
+    public void praMuatDialogBerat() {
+        laporStartup(74, "Memuat layar kasir rawat jalan...");
+        try { kasirralan(); } catch (Throwable t) { System.out.println("[PRA-MUAT] kasirralan gagal: " + t); }
+        laporStartup(78, "Memuat formulir registrasi pasien...");
+        try { reg(); } catch (Throwable t) { System.out.println("[PRA-MUAT] reg gagal: " + t); }
+        laporStartup(81, "Memuat layar klaim INACBG...");
+        try { inacbgklaim(); } catch (Throwable t) { System.out.println("[PRA-MUAT] inacbgklaim gagal: " + t); }
+        laporStartup(84, "Memuat pencarian coder NIK...");
+        try { cariNIK(); } catch (Throwable t) { System.out.println("[PRA-MUAT] cariNIK gagal: " + t); }
+        laporStartup(87, "Memuat layar IGD...");
+        try { igd(); } catch (Throwable t) { System.out.println("[PRA-MUAT] igd gagal: " + t); }
+        laporStartup(90, "Memuat layar IGD Manajemen...");
+        try { igd2(); } catch (Throwable t) { System.out.println("[PRA-MUAT] igd2 gagal: " + t); }
+        laporStartup(93, "Memuat riwayat perawatan pasien...");
+        try { resume(); } catch (Throwable t) { System.out.println("[PRA-MUAT] resume gagal: " + t); }
+        laporStartup(95, "Memuat layar rawat jalan...");
+        try { rawatJalan(); } catch (Throwable t) { System.out.println("[PRA-MUAT] rawatJalan gagal: " + t); }
+        laporStartup(97, "Memuat layar laboratorium...");
+        try { periksaLab(); } catch (Throwable t) { System.out.println("[PRA-MUAT] periksaLab gagal: " + t); }
+        laporStartup(98, "Menyelesaikan pemuatan modul...");
+    }
+
     private frmUtama() {
         this(null);
     }
@@ -2999,8 +3165,9 @@ public class frmUtama extends javax.swing.JFrame {
     private frmUtama(StartupProgress startupProgress) {
         super();
         this.startupProgress = startupProgress;
-        laporStartup(31, "Membangun antarmuka utama...");
+        laporStartup(16, "Membangun antarmuka utama...");
         initComponents();
+        laporStartup(45, "Menyiapkan tampilan login dan header...");
         pasangPemilikDialogLogin();
         pasangTemaLoginModern();
         teksBantuanLogin = jLabel2.getText();
@@ -3011,11 +3178,11 @@ public class frmUtama extends javax.swing.JFrame {
         pasangMenuPassword();
         laporStartup(72, "Menyiapkan menu dan ikon aplikasi...");
         initKhanza();
+        laporStartup(76, "Menerapkan tema menu dan toolbar...");
         pasangTemaMenuBarSplash();
         aturToolbarBelumLogin();
         mulaiRotasiWallpaperDariJar();
         setIconImage(new ImageIcon(super.getClass().getResource("/picture/yaski24.png")).getImage());      
-                
         this.setExtendedState(MAXIMIZED_BOTH);
         //this.setSize(screen.width,screen.height);
         edAdmin.setDocument(new batasInput((byte)100).getKata(edAdmin));
@@ -3064,26 +3231,26 @@ public class frmUtama extends javax.swing.JFrame {
         
         // Login ditampilkan oleh splash setelah frmUtama siap.        
 
-        cariNIK.getTable().addKeyListener(new KeyListener() {
+        simpanListenerCariNIK(new KeyListener() {
             @Override
             public void keyTyped(KeyEvent e) {}
             @Override
             public void keyPressed(KeyEvent e) {
                 if(e.getKeyCode()==KeyEvent.VK_SPACE){
-                    if(cariNIK.getTable().getSelectedRow()!= -1){                   
-                        coder_nik=cariNIK.getTable().getValueAt(cariNIK.getTable().getSelectedRow(),2).toString();
+                    if(cariNIK().getTable().getSelectedRow()!= -1){                   
+                        coder_nik=cariNIK().getTable().getValueAt(cariNIK().getTable().getSelectedRow(),2).toString();
                         isTutup();
                         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
                         try {
-                            inacbgklaim.loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page="+pilihpage+"&codernik="+coder_nik);                    
+                            inacbgklaim().loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page="+pilihpage+"&codernik="+coder_nik);                    
                         } catch (Exception ex) {
                             System.out.println("Notifikasi : "+ex);
                         }
 
-                        inacbgklaim.setJudul(judulform);
-                        inacbgklaim.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-                        inacbgklaim.setLocationRelativeTo(PanelUtama);                    
-                        inacbgklaim.setVisible(true);        
+                        inacbgklaim().setJudul(judulform);
+                        inacbgklaim().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+                        inacbgklaim().setLocationRelativeTo(PanelUtama);                    
+                        inacbgklaim().setVisible(true);        
                         DlgHome.dispose();
                         setCursor(Cursor.getDefaultCursor());
                     }                         
@@ -10779,11 +10946,11 @@ private void disableAllAkses() {
     private void BtnToolKamnapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnToolKamnapActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        kasirralan.kamarinap.isCek();
-        kasirralan.kamarinap.emptTeks();  
-        kasirralan.kamarinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        kasirralan.kamarinap.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.setVisible(true);
+        kasirralan().kamarinap.isCek();
+        kasirralan().kamarinap.emptTeks();  
+        kasirralan().kamarinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        kasirralan().kamarinap.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_BtnToolKamnapActionPerformed
@@ -10826,16 +10993,16 @@ private void BtnToolKasirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
     this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
     
     // Reset tanggal ke hari ini dan tampilkan data melalui metode di kasirralan
-//    kasirralan.resetTanggalHariIni();
-//    kasirralan.tampilkanData();
+//    kasirralan().resetTanggalHariIni();
+//    kasirralan().tampilkanData();
 
     // Proses lainnya
     isTutup();
-    kasirralan.isCek();      
-    kasirralan.setCariKosong();  
-    kasirralan.setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
-    kasirralan.setLocationRelativeTo(PanelUtama);
-    kasirralan.setVisible(true);
+    kasirralan().isCek();      
+    kasirralan().setCariKosong();  
+    kasirralan().setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
+    kasirralan().setLocationRelativeTo(PanelUtama);
+    kasirralan().setVisible(true);
     DlgHome.dispose();
     
     this.setCursor(Cursor.getDefaultCursor());
@@ -10844,11 +11011,11 @@ private void BtnToolKasirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
 private void BtnToolRegActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnToolRegActionPerformed
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         isTutup();
-        reg.emptTeks();    
-        reg.isCek();
-        reg.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        reg.setLocationRelativeTo(PanelUtama);
-        reg.setVisible(true);
+        reg().emptTeks();    
+        reg().isCek();
+        reg().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        reg().setLocationRelativeTo(PanelUtama);
+        reg().setVisible(true);
         this.setCursor(Cursor.getDefaultCursor());   
 }//GEN-LAST:event_BtnToolRegActionPerformed
 
@@ -10942,11 +11109,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnKamarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnKamarActionPerformed
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         isTutup();
-        kasirralan.kamarinap.kamar.emptTeks();
-        kasirralan.kamarinap.kamar.isCek();
-        kasirralan.kamarinap.kamar.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        kasirralan.kamarinap.kamar.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.kamar.setVisible(true);
+        kasirralan().kamarinap.kamar.emptTeks();
+        kasirralan().kamarinap.kamar.isCek();
+        kasirralan().kamarinap.kamar.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        kasirralan().kamarinap.kamar.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.kamar.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnKamarActionPerformed
@@ -10994,11 +11161,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnPasienActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPasienActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        reg.pasien.emptTeks();
-        reg.pasien.isCek();
-        reg.pasien.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        reg.pasien.setLocationRelativeTo(PanelUtama);
-        reg.pasien.setVisible(true);
+        reg().pasien.emptTeks();
+        reg().pasien.isCek();
+        reg().pasien.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        reg().pasien.setLocationRelativeTo(PanelUtama);
+        reg().pasien.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnPasienActionPerformed
@@ -11006,11 +11173,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnRegistrasiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrasiActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        reg.emptTeks();
-        reg.isCek();
-        reg.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        reg.setLocationRelativeTo(PanelUtama);
-        reg.setVisible(true);
+        reg().emptTeks();
+        reg().isCek();
+        reg().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        reg().setLocationRelativeTo(PanelUtama);
+        reg().setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnRegistrasiActionPerformed
@@ -11018,7 +11185,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnRalanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRalanActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgRawatJalan form=new DlgRawatJalan(null,true);
+        DlgRawatJalan form=rawatJalan();
         form.isCek();
         form.SetPj("-");
         form.SetPoli("-");
@@ -11032,11 +11199,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnKamarInapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnKamarInapActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        kasirralan.kamarinap.isCek();
-        kasirralan.kamarinap.emptTeks();
-        kasirralan.kamarinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        kasirralan.kamarinap.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.setVisible(true);
+        kasirralan().kamarinap.isCek();
+        kasirralan().kamarinap.emptTeks();
+        kasirralan().kamarinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        kasirralan().kamarinap.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnKamarInapActionPerformed
@@ -11044,11 +11211,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnRanapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRanapActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        kasirralan.kamarinap.billing.rawatinap.tampilDr();
-        kasirralan.kamarinap.billing.rawatinap.isCek();
-        kasirralan.kamarinap.billing.rawatinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        kasirralan.kamarinap.billing.rawatinap.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.billing.rawatinap.setVisible(true);
+        kasirralan().kamarinap.billing.rawatinap.tampilDr();
+        kasirralan().kamarinap.billing.rawatinap.isCek();
+        kasirralan().kamarinap.billing.rawatinap.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        kasirralan().kamarinap.billing.rawatinap.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.billing.rawatinap.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnRanapActionPerformed
@@ -11084,11 +11251,11 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnBeriObatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBeriObatActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        kasirralan.kamarinap.billing.beriobat.tampilPO();
-        kasirralan.kamarinap.billing.beriobat.isCek();
-        kasirralan.kamarinap.billing.beriobat.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-        kasirralan.kamarinap.billing.beriobat.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.billing.beriobat.setVisible(true);
+        kasirralan().kamarinap.billing.beriobat.tampilPO();
+        kasirralan().kamarinap.billing.beriobat.isCek();
+        kasirralan().kamarinap.billing.beriobat.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+        kasirralan().kamarinap.billing.beriobat.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.billing.beriobat.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }//GEN-LAST:event_btnBeriObatActionPerformed
@@ -11450,7 +11617,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgRHJmDokter rhtindakandokter=new DlgRHJmDokter(this,false);
+        DlgRHJmDokter rhtindakandokter=rhJmDokter();
         rhtindakandokter.isCek();
         rhtindakandokter.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
         rhtindakandokter.setLocationRelativeTo(PanelUtama);
@@ -11487,7 +11654,8 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        RMRiwayatPerawatan resume=new RMRiwayatPerawatan(this,false);
+        RMRiwayatPerawatan resume=resume();
+        resume.bersihkanRiwayat();
         resume.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
         resume.setLocationRelativeTo(PanelUtama);
         resume.setVisible(true);
@@ -11611,7 +11779,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnLaboratoriumActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLaboratoriumActionPerformed
         
         isTutup();
-        DlgCariPeriksaLab produsen=new DlgCariPeriksaLab(this,false);
+        DlgCariPeriksaLab produsen=periksaLab();
         //produsen.emptTeks();
         produsen.isCek();
         produsen.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
@@ -12505,7 +12673,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnJMDetailDokterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnJMDetailDokterActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgDetailJMDokter rhtindakandokter=new DlgDetailJMDokter(this,false);
+        DlgDetailJMDokter rhtindakandokter=detailJMDokter();
         rhtindakandokter.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
         rhtindakandokter.setLocationRelativeTo(PanelUtama);
         rhtindakandokter.setVisible(true);
@@ -12516,7 +12684,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnIGDActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnIGDActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgIGD igd=new DlgIGD(this,false);
+        DlgIGD igd=igd();
         igd.emptTeks();
         igd.isCek();
         igd.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
@@ -12529,7 +12697,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnIGD2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnIGD2ActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgIGD2 igd=new DlgIGD2(this,false);
+        DlgIGD2 igd=igd2();
         igd.emptTeks();
         igd.isCek();
         igd.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
@@ -12714,10 +12882,10 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
         isTutup();
         DlgHome.dispose();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        kasirralan.kamarinap.diagnosa.isCek();
-        kasirralan.kamarinap.diagnosa.setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
-        kasirralan.kamarinap.diagnosa.setLocationRelativeTo(PanelUtama);
-        kasirralan.kamarinap.diagnosa.setVisible(true);
+        kasirralan().kamarinap.diagnosa.isCek();
+        kasirralan().kamarinap.diagnosa.setSize(PanelUtama.getWidth(), PanelUtama.getHeight());
+        kasirralan().kamarinap.diagnosa.setLocationRelativeTo(PanelUtama);
+        kasirralan().kamarinap.diagnosa.setVisible(true);
         this.setCursor(Cursor.getDefaultCursor());
     }                                                                                      
     
@@ -13882,24 +14050,24 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             judulform="::[ Otomatisasi Klaim Pasien Baru Dari Data SEP Ke INACBG ]::";
             isTutup();
             DlgHome.dispose();
-            cariNIK.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-            cariNIK.setLocationRelativeTo(PanelUtama);
-            cariNIK.setVisible(true);
+            cariNIK().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+            cariNIK().setLocationRelativeTo(PanelUtama);
+            cariNIK().setVisible(true);
         }else{
             coder_nik=Sequel.cariIsi("select inacbg_coder_nik.no_ik from inacbg_coder_nik where inacbg_coder_nik.nik=?",akses.getkode());
             if(!coder_nik.equals("")){
                 isTutup();
                 this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
                 try {
-                    inacbgklaim.loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruOtomatis&codernik="+coder_nik);                    
+                    inacbgklaim().loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruOtomatis&codernik="+coder_nik);                    
                 } catch (Exception ex) {
                     System.out.println("Notifikasi : "+ex);
                 }
 
-                inacbgklaim.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-                inacbgklaim.setLocationRelativeTo(PanelUtama);
-                inacbgklaim.setJudul("::[ Otomatisasi Klaim Pasien Baru Dari Data SEP Ke INACBG ]::");
-                inacbgklaim.setVisible(true);        
+                inacbgklaim().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+                inacbgklaim().setLocationRelativeTo(PanelUtama);
+                inacbgklaim().setJudul("::[ Otomatisasi Klaim Pasien Baru Dari Data SEP Ke INACBG ]::");
+                inacbgklaim().setVisible(true);        
                 DlgHome.dispose();
                 this.setCursor(Cursor.getDefaultCursor());
             }else{
@@ -13916,24 +14084,24 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             judulform="::[ Klaim Manual Pasien Baru Dari Data SEP Ke INACBG ]::";
             isTutup();
             DlgHome.dispose();
-            cariNIK.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-            cariNIK.setLocationRelativeTo(PanelUtama);
-            cariNIK.setVisible(true);
+            cariNIK().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+            cariNIK().setLocationRelativeTo(PanelUtama);
+            cariNIK().setVisible(true);
         }else{
             coder_nik=Sequel.cariIsi("select inacbg_coder_nik.no_ik from inacbg_coder_nik where inacbg_coder_nik.nik=?",akses.getkode());
             if(!coder_nik.equals("")){
                 isTutup();
                 this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
                 try {
-                    inacbgklaim.loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruManual&codernik="+coder_nik);                    
+                    inacbgklaim().loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruManual&codernik="+coder_nik);                    
                 } catch (Exception ex) {
                     System.out.println("Notifikasi : "+ex);
                 }
 
-                inacbgklaim.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-                inacbgklaim.setLocationRelativeTo(PanelUtama);
-                inacbgklaim.setJudul("::[ Klaim Manual Pasien Baru Dari Data SEP Ke INACBG ]::");
-                inacbgklaim.setVisible(true);        
+                inacbgklaim().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+                inacbgklaim().setLocationRelativeTo(PanelUtama);
+                inacbgklaim().setJudul("::[ Klaim Manual Pasien Baru Dari Data SEP Ke INACBG ]::");
+                inacbgklaim().setVisible(true);        
                 DlgHome.dispose();
                 this.setCursor(Cursor.getDefaultCursor());
             }else{
@@ -14298,7 +14466,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
     private void btnDetailTindakanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDetailTindakanActionPerformed
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        DlgDetailTindakan dettin=new DlgDetailTindakan(this,false);
+        DlgDetailTindakan dettin=detailTindakan();
         dettin.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
         dettin.setLocationRelativeTo(PanelUtama);
         dettin.setVisible(true);
@@ -14747,24 +14915,24 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             judulform="::[ Klaim Manual Ke INACBG ]::";
             isTutup();
             DlgHome.dispose();
-            cariNIK.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-            cariNIK.setLocationRelativeTo(PanelUtama);
-            cariNIK.setVisible(true);
+            cariNIK().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+            cariNIK().setLocationRelativeTo(PanelUtama);
+            cariNIK().setVisible(true);
         }else{
             coder_nik=Sequel.cariIsi("select inacbg_coder_nik.no_ik from inacbg_coder_nik where inacbg_coder_nik.nik=?",akses.getkode());
             if(!coder_nik.equals("")){
                 isTutup();
                 this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
                 try {
-                    inacbgklaim.loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruManual2&codernik="+coder_nik);                    
+                    inacbgklaim().loadURL("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+prop.getProperty("PORTWEB")+"/"+prop.getProperty("HYBRIDWEB")+"/"+"inacbg/login.php?act=login&usere="+koneksiDB.USERHYBRIDWEB()+"&passwordte="+koneksiDB.PASHYBRIDWEB()+"&page=KlaimBaruManual2&codernik="+coder_nik);                    
                 } catch (Exception ex) {
                     System.out.println("Notifikasi : "+ex);
                 }
 
-                inacbgklaim.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
-                inacbgklaim.setLocationRelativeTo(PanelUtama);
-                inacbgklaim.setJudul("::[ Klaim Manual Ke INACBG ]::");
-                inacbgklaim.setVisible(true);        
+                inacbgklaim().setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
+                inacbgklaim().setLocationRelativeTo(PanelUtama);
+                inacbgklaim().setJudul("::[ Klaim Manual Ke INACBG ]::");
+                inacbgklaim().setVisible(true);        
                 DlgHome.dispose();
                 this.setCursor(Cursor.getDefaultCursor());
             }else{

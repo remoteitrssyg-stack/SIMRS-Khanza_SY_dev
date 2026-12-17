@@ -71,6 +71,9 @@ public final class RMRiwayatPerawatan extends javax.swing.JDialog {
     // Query berat dijalankan di luar EDT agar UI tidak terasa "stuck", hasil ditampilkan bertahap.
     private final ExecutorService executorRiwayat=Executors.newSingleThreadExecutor();
     private volatile int tokenMuat=0;
+    // Bila true, dialog dipakai ulang (di-cache frmUtama): menutup dialog hanya
+    // menyembunyikannya sehingga executor tetap hidup dan bisa dibuka kembali.
+    private boolean gunaUlang=false;
 
     /** Creates new form DlgLhtBiaya
      * @param parent
@@ -2777,8 +2780,47 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
     @Override
     public void dispose() {
         tokenMuat++;
+        if(gunaUlang==true){
+            // Mode pakai ulang: cukup sembunyikan agar instance cache tetap hidup.
+            setVisible(false);
+            return;
+        }
         executorRiwayat.shutdownNow();
         super.dispose();
+    }
+
+    // Menandai dialog dipakai ulang oleh pemanggil (di-cache), sehingga menutup
+    // dialog tidak mematikan executor dan instance bisa dibuka kembali.
+    public void setGunaUlang(boolean gunaUlang) {
+        this.gunaUlang=gunaUlang;
+    }
+
+    // Mengembalikan dialog ke keadaan awal (tanpa pasien terpilih) agar aman
+    // saat instance cache dibuka ulang.
+    public void bersihkanRiwayat() {
+        tokenMuat++;
+        NoRM.setText("");
+        NmPasien.setText("");
+        Jk.setText("");
+        TempatLahir.setText("");
+        TanggalLahir.setText("");
+        Alamat.setText("");
+        GD.setText("");
+        IbuKandung.setText("");
+        StatusNikah.setText("");
+        Agama.setText("");
+        Pendidikan.setText("");
+        Bahasa.setText("");
+        CacatFisik.setText("");
+        if(tabModeRegistrasi!=null){
+            tabModeRegistrasi.setRowCount(0);
+        }
+        LoadHTMLSOAPI.setText("");
+        LoadHTMLRiwayatPerawatan.setText("");
+        LoadHTMLPembelian.setText("");
+        LoadHTMLPiutang.setText("");
+        LoadHTMLRetensi.setText("");
+        TabRawat.setSelectedIndex(0);
     }
 
     private void tampilKunjungan() {

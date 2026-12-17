@@ -21,6 +21,11 @@ import javax.swing.Timer;
 public class main extends javax.swing.JFrame {
     private int animationFrame = 0;
     private Timer animationTimer;
+    // Progres ditampilkan bertahap menuju target agar bar tidak melompat.
+    private int targetPercent = 0;
+    private double displayPercent = 0.0;
+    // Pesan tahap/modul yang sedang dipraload; digabung dengan persen pada label status.
+    private String pesanStatus = "Memulai aplikasi...";
     
     public main() {
         initComponents();
@@ -69,7 +74,7 @@ public class main extends javax.swing.JFrame {
         subtitle.setBounds(74, 174, 430, 28);
         modernPanel.add(subtitle);
 
-        loadingnum1 = new JLabel("Memulai aplikasi...");
+        loadingnum1 = new JLabel("Memulai aplikasi...  0%");
         loadingnum1.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         loadingnum1.setForeground(Color.WHITE);
         loadingnum1.setBounds(74, 276, 510, 25);
@@ -81,6 +86,8 @@ public class main extends javax.swing.JFrame {
         loadingnum.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
         loadingnum.setBounds(590, 276, 58, 25);
         modernPanel.add(loadingnum);
+        // Persen kini menyatu pada label status (loadingnum1) agar teks + % berganti bersama tiap modul.
+        loadingnum.setVisible(false);
 
         progressBar = new ModernProgressBar();
         progressBar.setMinimum(0);
@@ -97,35 +104,64 @@ public class main extends javax.swing.JFrame {
 
         animationTimer = new Timer(35, e -> {
             animationFrame = (animationFrame + 1) % 240;
+            majukanProgres();
             progressBar.repaint();
             modernPanel.repaint();
         });
         animationTimer.start();
     }
 
+    // Menetapkan target progres dan teks tahap. Nilai bar beserta angka persen
+    // digerakkan bertahap oleh animationTimer (majukanProgres) agar mulus,
+    // tidak melompat dari satu tahap ke tahap berikutnya.
     private void updateProgress(int percent, String message) {
-        int safePercent = Math.max(0, Math.min(100, percent));
-        progressBar.setValue(safePercent);
-        loadingnum.setText(safePercent + "%");
-        loadingnum1.setText(message == null || message.trim().isEmpty()
-                ? "Menyiapkan aplikasi..." : message);
+        targetPercent = Math.max(0, Math.min(100, percent));
+        pesanStatus = message == null || message.trim().isEmpty()
+                ? "Menyiapkan aplikasi..." : message;
+        perbaruiTeksStatus();
+    }
+
+    // Menggabungkan nama tahap/modul dengan persen loading saat ini pada label status,
+    // sehingga teks dan angka berganti bersama mengikuti progres tiap modul.
+    private void perbaruiTeksStatus() {
+        int ditampilkan = (int) Math.floor(displayPercent);
+        loadingnum1.setText(pesanStatus + "  " + ditampilkan + "%");
+    }
+
+    // Menggerakkan bar sedikit-sedikit menuju target. Selama tahap panjang
+    // berjalan, bar tetap bergerak tipis supaya tidak terlihat mandek.
+    private void majukanProgres() {
+        if (displayPercent < targetPercent) {
+            double langkah = Math.max(0.35, (targetPercent - displayPercent) * 0.06);
+            displayPercent = Math.min(targetPercent, displayPercent + langkah);
+        } else if (displayPercent < 99.0) {
+            double batas = Math.min(99.0, targetPercent + 3.0);
+            if (displayPercent < batas) {
+                displayPercent = Math.min(batas, displayPercent + 0.04);
+            }
+        }
+        int ditampilkan = (int) Math.floor(displayPercent);
+        if (progressBar.getValue() != ditampilkan) {
+            progressBar.setValue(ditampilkan);
+            loadingnum.setText(ditampilkan + "%");
+            perbaruiTeksStatus();
+        }
     }
     
     private class RealLoadingWorker extends SwingWorker<frmUtama, StartupUpdate> {
-        private final long mulaiStartup = System.nanoTime();
 
         @Override
         protected frmUtama doInBackground() throws Exception {
-            publish(new StartupUpdate(1, "Memulai layanan SIMRS..."));
-            long mulaiTahap = System.nanoTime();
+            publish(new StartupUpdate(2, "Memulai layanan SIMRS..."));
             frmUtama utama = frmUtama.getInstance((percent, message) ->
                     publish(new StartupUpdate(percent, message)));
-            catatDurasi("Pembuatan frmUtama", mulaiTahap);
+
+            // Dialog berat dimuat penuh lebih dulu di layar splash, sambil
+            // melaporkan keterangan setiap modul yang sedang dibangun.
+            utama.praMuatDialogBerat();
 
             publish(new StartupUpdate(98, "Memuat identitas dan wallpaper rumah sakit..."));
-            mulaiTahap = System.nanoTime();
             utama.isWall();
-            catatDurasi("Identitas dan wallpaper", mulaiTahap);
             publish(new StartupUpdate(100, "SIMRS siap digunakan"));
             return utama;
         }
@@ -141,29 +177,36 @@ public class main extends javax.swing.JFrame {
             try {
                 final frmUtama utama = get();
                 updateProgress(100, "SIMRS siap digunakan");
-                if (animationTimer != null) {
-                    animationTimer.stop();
-                }
-                dispose();
-                utama.setVisible(true);
-                utama.tampilkanLoginAwal();
-                catatDurasi("Total startup sampai aplikasi tampil", mulaiStartup);
+                // Biarkan bar naik mulus sampai 100% lebih dulu, baru jendela utama dibuka.
+                final Timer tungguTuntas = new Timer(25, null);
+                tungguTuntas.addActionListener(e -> {
+                    if (displayPercent < 99.5) {
+                        return;
+                    }
+                    tungguTuntas.stop();
+                    if (animationTimer != null) {
+                        animationTimer.stop();
+                    }
+                    dispose();
+                    utama.setVisible(true);
+                    utama.tampilkanLoginAwal();
+                });
+                tungguTuntas.start();
             } catch (Exception ex) {
                 if (animationTimer != null) {
                     animationTimer.stop();
                 }
-                updateProgress(0, "Gagal memuat aplikasi");
+                targetPercent = 0;
+                displayPercent = 0.0;
+                progressBar.setValue(0);
+                loadingnum.setText("0%");
+                loadingnum1.setText("Gagal memuat aplikasi");
                 Throwable cause = ex.getCause() == null ? ex : ex.getCause();
                 JOptionPane.showMessageDialog(main.this,
                         "SIMRS gagal dimuat.\n" + cause.getMessage(),
                         "Kesalahan Startup", JOptionPane.ERROR_MESSAGE);
             }
         }
-    }
-
-    private static void catatDurasi(String tahap, long mulaiNano) {
-        long durasiMs = (System.nanoTime() - mulaiNano) / 1_000_000L;
-        System.out.println("[PERFORMA] " + tahap + " selesai dalam " + durasiMs + " ms");
     }
 
     private static final class StartupUpdate {

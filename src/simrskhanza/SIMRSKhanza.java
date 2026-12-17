@@ -23,6 +23,7 @@ public class SIMRSKhanza {
     private static UpdateForm updateForm;
     private static final String PROGRESS_TITLE = "Proses Update Sedang Berlangsung";
     private static boolean mainApplicationStarted = false;
+    private static volatile boolean updateApplied = false;
 
     public static void main(String[] args) {
         CountDownLatch latch = new CountDownLatch(1);
@@ -245,7 +246,9 @@ private static void performAutoUpdate(String serverVersion) {
     String localVersionPath = "settingupdate/localversion.txt";
     String destinationDir = System.getProperty("user.dir");
     String serverVersionFile = "serverversion.txt";
-    String extractedDirPath = destinationDir;
+    // Ekstrak ke folder sementara, lalu salin ke folder aplikasi.
+    // Ini mencegah "salin berkas ke dirinya sendiri" (applyUpdate) yang berisiko menghapus berkas.
+    String extractedDirPath = destinationDir + File.separator + "dataupdate_tmp";
 
     try {
         propServ.loadFromXML(new FileInputStream("settingupdate/config.xml"));
@@ -282,11 +285,15 @@ private static void performAutoUpdate(String serverVersion) {
             try {
                 downloadFileWithProgress(URLSERVER + "/dataupdate.zip", zipFilePath);
                 updateForm.updateStatus("Mengekstrak data...");
+                hapusRekursif(new File(extractedDirPath));
                 unzipWithProgress(zipFilePath, extractedDirPath);
                 applyUpdate(extractedDirPath);
+                updateApplied = true; // JAR sudah dikembalikan/diganti -> harus relaunch proses baru
                 updateLocalVersion(localVersionPath, latestVersion);
                 updateForm.updateStatus("Pembaruan berhasil ke versi: " + latestVersion);
                 logSuccess("Pembaruan berhasil ke versi: " + latestVersion);
+                hapusRekursif(new File(extractedDirPath));
+                new File(zipFilePath).delete();
             } catch (IOException e) {
                 logError("Gagal memperbarui: " + e.getMessage());
                 updateForm.updateStatus("Pembaruan gagal, memuat versi lama...");
@@ -310,6 +317,14 @@ private static void performAutoUpdate(String serverVersion) {
 private static synchronized void runMainApplication() {
     if (mainApplicationStarted) return;
     mainApplicationStarted = true;
+
+    // Setelah pembaruan, JAR di disk sudah diganti sehingga kelas lama tidak bisa dipakai lagi
+    // di JVM yang sedang berjalan (inilah penyebab NoClassDefFoundError: simrskhanza/main).
+    // Karena itu aplikasi harus dijalankan ulang sebagai proses/JVM baru.
+    if (updateApplied && restartApplication()) {
+        return;
+    }
+
     SwingUtilities.invokeLater(() -> {
         try {
             main utama = new main();
@@ -321,6 +336,49 @@ private static synchronized void runMainApplication() {
             showError("Gagal menjalankan aplikasi: " + e.getMessage());
         }
     });
+}
+
+/**
+ * Menjalankan ulang aplikasi memakai JAR yang baru diperbarui pada proses/JVM baru
+ * (memakai jendela konsol yang sama), lalu menutup proses saat ini.
+ *
+ * @return true bila proses baru berhasil dijalankan (proses lama akan berhenti).
+ */
+private static boolean restartApplication() {
+    try {
+        File jarFile = new File(SIMRSKhanza.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        if (!jarFile.isFile()) {
+            return false; // dijalankan dari folder kelas (mis. dari IDE), tidak bisa relaunch via -jar
+        }
+        String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+        ProcessBuilder pb = new ProcessBuilder(javaBin, "-jar", jarFile.getAbsolutePath());
+        pb.directory(new File(System.getProperty("user.dir")));
+        pb.inheritIO(); // memakai jendela terminal yang sama, tanpa perlu menutup cmd
+        pb.start();
+        System.out.println("Menjalankan ulang aplikasi dengan versi terbaru...");
+        if (updateForm != null) {
+            SwingUtilities.invokeLater(() -> updateForm.dispose());
+        }
+        System.exit(0);
+        return true;
+    } catch (Exception e) {
+        System.out.println("Gagal menjalankan ulang aplikasi: " + e.getMessage());
+        return false;
+    }
+}
+
+/** Menghapus berkas/folder beserta isinya (untuk membersihkan folder sementara hasil ekstrak). */
+private static void hapusRekursif(File berkas) {
+    if (berkas == null || !berkas.exists()) return;
+    if (berkas.isDirectory()) {
+        File[] anak = berkas.listFiles();
+        if (anak != null) {
+            for (File a : anak) {
+                hapusRekursif(a);
+            }
+        }
+    }
+    berkas.delete();
 }
 
 private static void logError(String message) {
