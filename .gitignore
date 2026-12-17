@@ -15,3 +15,4 @@ dataupdate.zip
 /cache
 *.iyem
 /build
+build/built-jar.properties
