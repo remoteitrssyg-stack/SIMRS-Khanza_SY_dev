@@ -44,6 +44,15 @@ import javax.swing.text.Document;
 import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 import kepegawaian.DlgCariPegawai;
+import java.text.SimpleDateFormat;
+import org.apache.commons.io.FileUtils;
+import org.apache.http.HttpResponse;
+import org.apache.http.client.HttpClient;
+import org.apache.http.client.methods.HttpPost;
+import org.apache.http.entity.mime.HttpMultipartMode;
+import org.apache.http.entity.mime.MultipartEntity;
+import org.apache.http.entity.mime.content.ByteArrayBody;
+import org.apache.http.impl.client.DefaultHttpClient;
 
 
 /**
@@ -72,6 +81,7 @@ public final class RMTriaseIGD extends javax.swing.JDialog {
     public RMTriaseIGD(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        initTombolUploadTriase();
         this.setLocation(8,1);
         tabMode=new DefaultTableModel(null,new Object[]{
                 "No.Rawat","No.RM","Nama Pasien","Tgl.Kunjungan","Cara Masuk","Transportasi",
@@ -4492,6 +4502,281 @@ public final class RMTriaseIGD extends javax.swing.JDialog {
         }
     }//GEN-LAST:event_BtnPrint1ActionPerformed
 
+    private void initTombolUploadTriase() {
+        BtnUploadTriase = new widget.Button();
+        BtnUploadTriase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/email.png")));
+        BtnUploadTriase.setMnemonic('U');
+        BtnUploadTriase.setText("Upload");
+        BtnUploadTriase.setToolTipText("Alt+U");
+        BtnUploadTriase.setName("BtnUploadTriase");
+        BtnUploadTriase.setPreferredSize(new java.awt.Dimension(100, 30));
+        BtnUploadTriase.addActionListener(new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnUploadTriaseActionPerformed(evt);
+            }
+        });
+        panelGlass8.add(BtnUploadTriase);
+        pack();
+    }
+
+    private Map<String, Object> siapkanParamTriase(int skala) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("namars", akses.getnamars());
+        param.put("alamatrs", akses.getalamatrs());
+        param.put("kotars", akses.getkabupatenrs());
+        param.put("propinsirs", akses.getpropinsirs());
+        param.put("kontakrs", akses.getkontakrs());
+        param.put("emailrs", akses.getemailrs());
+        param.put("logo", Sequel.cariGambar("select setting.logo from setting"));
+
+        boolean primer = (skala == 1 || skala == 2);
+        String noRawat = tbTriase.getValueAt(tbTriase.getSelectedRow(), 0).toString();
+        PreparedStatement p1 = null, p2 = null, p3 = null;
+        ResultSet r1 = null, r2 = null, r3 = null;
+        try {
+            String q;
+            if (primer) {
+                q = "select data_triase_igdprimer.keluhan_utama,data_triase_igdprimer.kebutuhan_khusus,data_triase_igdprimer.catatan,"
+                        + "data_triase_igdprimer.plan,data_triase_igdprimer.tanggaltriase,data_triase_igdprimer.nik,data_triase_igd.tekanan_darah,"
+                        + "data_triase_igd.nadi,data_triase_igd.pernapasan,data_triase_igd.suhu,data_triase_igd.saturasi_o2,data_triase_igd.nyeri,"
+                        + "data_triase_igd.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,pasien.jk,pasien.tgl_lahir,pegawai.nama,data_triase_igd.tgl_kunjungan, "
+                        + "data_triase_igd.cara_masuk,master_triase_macam_kasus.macam_kasus from data_triase_igdprimer inner join data_triase_igd "
+                        + "inner join pasien inner join pegawai inner join reg_periksa inner join master_triase_macam_kasus on "
+                        + "data_triase_igd.no_rawat=data_triase_igdprimer.no_rawat and reg_periksa.no_rawat=data_triase_igd.no_rawat "
+                        + "and reg_periksa.no_rkm_medis=pasien.no_rkm_medis and pegawai.nik=data_triase_igdprimer.nik "
+                        + "and master_triase_macam_kasus.kode_kasus=data_triase_igd.kode_kasus where data_triase_igd.no_rawat=?";
+            } else {
+                q = "select data_triase_igdsekunder.anamnesa_singkat,data_triase_igdsekunder.catatan,"
+                        + "data_triase_igdsekunder.plan,data_triase_igdsekunder.tanggaltriase,data_triase_igdsekunder.nik,data_triase_igd.tekanan_darah,"
+                        + "data_triase_igd.nadi,data_triase_igd.pernapasan,data_triase_igd.suhu,data_triase_igd.saturasi_o2,data_triase_igd.nyeri,"
+                        + "data_triase_igd.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,pasien.jk,pasien.tgl_lahir,pegawai.nama,data_triase_igd.tgl_kunjungan, "
+                        + "data_triase_igd.cara_masuk,master_triase_macam_kasus.macam_kasus from data_triase_igdsekunder inner join data_triase_igd "
+                        + "inner join pasien inner join pegawai inner join reg_periksa inner join master_triase_macam_kasus on "
+                        + "data_triase_igd.no_rawat=data_triase_igdsekunder.no_rawat and reg_periksa.no_rawat=data_triase_igd.no_rawat "
+                        + "and reg_periksa.no_rkm_medis=pasien.no_rkm_medis and pegawai.nik=data_triase_igdsekunder.nik "
+                        + "and master_triase_macam_kasus.kode_kasus=data_triase_igd.kode_kasus where data_triase_igd.no_rawat=?";
+            }
+            p1 = koneksi.prepareStatement(q);
+            p1.setString(1, noRawat);
+            r1 = p1.executeQuery();
+            if (r1.next()) {
+                param.put("norawat", r1.getString("no_rawat"));
+                param.put("norm", r1.getString("no_rkm_medis"));
+                param.put("namapasien", r1.getString("nm_pasien"));
+                param.put("tanggallahir", r1.getDate("tgl_lahir"));
+                param.put("jk", r1.getString("jk").replaceAll("L", "Laki-Laki").replaceAll("P", "Perempuan"));
+                param.put("tanggalkunjungan", r1.getDate("tgl_kunjungan"));
+                param.put("jamkunjungan", r1.getString("tgl_kunjungan").toString().substring(11, 19));
+                param.put("caradatang", r1.getString("cara_masuk"));
+                param.put("macamkasus", r1.getString("macam_kasus"));
+                if (primer) {
+                    param.put("keluhanutama", r1.getString("keluhan_utama"));
+                    param.put("kebutuhankhusus", r1.getString("kebutuhan_khusus"));
+                } else {
+                    param.put("keluhanutama", r1.getString("anamnesa_singkat"));
+                }
+                param.put("plan", r1.getString("plan"));
+                param.put("tanggaltriase", r1.getDate("tanggaltriase"));
+                param.put("tandavital", "Suhu (C) : " + r1.getString("suhu") + ", Nyeri : " + r1.getString("nyeri") + ", Tensi : " + r1.getString("tekanan_darah") + ", Nadi(/menit) : " + r1.getString("nadi") + ", Saturasi O²(%) : " + r1.getString("saturasi_o2") + ", Respirasi(/menit) : " + r1.getString("pernapasan"));
+                param.put("jamtriase", r1.getString("tanggaltriase").toString().substring(11, 19));
+                param.put("pegawai", r1.getString("nama"));
+                param.put("catatan", r1.getString("catatan"));
+                String fingerTriase = Sequel.cariIsi("select sha1(sidikjari.sidikjari) from sidikjari inner join pegawai on pegawai.id=sidikjari.id where pegawai.nik=?", r1.getString("nik"));
+                param.put("finger", "Dikeluarkan di " + akses.getnamars() + ", Kabupaten/Kota " + akses.getkabupatenrs() + "\nDitandatangani secara elektronik oleh " + r1.getString("nama") + "\nID " + (fingerTriase.equals("") ? r1.getString("nik") : fingerTriase) + "\n" + Valid.SetTgl3(r1.getString("tanggaltriase")));
+
+                p2 = koneksi.prepareStatement(
+                        "select master_triase_pemeriksaan.kode_pemeriksaan,master_triase_pemeriksaan.nama_pemeriksaan "
+                        + "from master_triase_pemeriksaan inner join master_triase_skala" + skala + " inner join data_triase_igddetail_skala" + skala + " "
+                        + "on master_triase_pemeriksaan.kode_pemeriksaan=master_triase_skala" + skala + ".kode_pemeriksaan and "
+                        + "master_triase_skala" + skala + ".kode_skala" + skala + "=data_triase_igddetail_skala" + skala + ".kode_skala" + skala + " where data_triase_igddetail_skala" + skala + ".no_rawat=? "
+                        + "group by master_triase_pemeriksaan.kode_pemeriksaan order by master_triase_pemeriksaan.kode_pemeriksaan");
+                Sequel.queryu("delete from temporary where temp37='" + akses.getalamatip() + "'");
+                p2.setString(1, r1.getString("no_rawat"));
+                r2 = p2.executeQuery();
+                int idx = 0;
+                while (r2.next()) {
+                    String datatriase = "";
+                    p3 = koneksi.prepareStatement(
+                            "select master_triase_skala" + skala + ".pengkajian_skala" + skala + " from master_triase_skala" + skala + " inner join data_triase_igddetail_skala" + skala + " "
+                            + "on master_triase_skala" + skala + ".kode_skala" + skala + "=data_triase_igddetail_skala" + skala + ".kode_skala" + skala + " where "
+                            + "master_triase_skala" + skala + ".kode_pemeriksaan=? and data_triase_igddetail_skala" + skala + ".no_rawat=? "
+                            + "order by data_triase_igddetail_skala" + skala + ".kode_skala" + skala);
+                    try {
+                        p3.setString(1, r2.getString("kode_pemeriksaan"));
+                        p3.setString(2, r1.getString("no_rawat"));
+                        r3 = p3.executeQuery();
+                        while (r3.next()) {
+                            datatriase = r3.getString("pengkajian_skala" + skala) + ", " + datatriase;
+                        }
+                    } catch (Exception e) {
+                        System.out.println("Notif : " + e);
+                    } finally {
+                        if (r3 != null) {
+                            r3.close();
+                        }
+                        if (p3 != null) {
+                            p3.close();
+                        }
+                    }
+                    if (datatriase.endsWith(", ")) {
+                        datatriase = datatriase.substring(0, datatriase.length() - 2);
+                    }
+                    StringBuilder nilai = new StringBuilder();
+                    nilai.append("'").append(idx).append("','").append(r2.getString("nama_pemeriksaan")).append("','").append(datatriase).append("'");
+                    for (int k = 0; k < 34; k++) {
+                        nilai.append(",''");
+                    }
+                    nilai.append(",'").append(akses.getalamatip()).append("'");
+                    Sequel.menyimpan2("temporary", nilai.toString(), "Transaksi");
+                    idx++;
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Notif : " + e);
+        } finally {
+            try {
+                if (r1 != null) {
+                    r1.close();
+                }
+                if (p1 != null) {
+                    p1.close();
+                }
+                if (r2 != null) {
+                    r2.close();
+                }
+                if (p2 != null) {
+                    p2.close();
+                }
+            } catch (Exception e) {
+                System.out.println("Notif : " + e);
+            }
+        }
+        return param;
+    }
+
+    private void BtnUploadTriaseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnUploadTriaseActionPerformed
+        if (tbTriase.getSelectedRow() == -1) {
+            JOptionPane.showMessageDialog(null, "Maaf, silahkan pilih data triase yang akan diupload...!!!!");
+            return;
+        }
+
+        int skala = 0;
+        if (LoadHTML.getText().contains("#AA0000")) {
+            skala = 1;
+        } else if (LoadHTML.getText().contains("#FF0000")) {
+            skala = 2;
+        } else if (LoadHTML.getText().contains("#C8C800")) {
+            skala = 3;
+        } else if (LoadHTML.getText().contains("#00AA00")) {
+            skala = 4;
+        } else if (LoadHTML.getText().contains("#969696")) {
+            skala = 5;
+        }
+
+        if (skala == 0) {
+            JOptionPane.showMessageDialog(null,
+                    "Data triase belum tersedia.\nSilahkan tampilkan/pilih data triase terlebih dahulu.",
+                    "Data Tidak Tersedia", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String noRawat = tbTriase.getValueAt(tbTriase.getSelectedRow(), 0).toString();
+        if (noRawat.trim().equals("")) {
+            JOptionPane.showMessageDialog(null, "No. rawat pada data triase masih kosong.", "Data Tidak Lengkap", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        BtnUploadTriase.setEnabled(false);
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            Map<String, Object> param = siapkanParamTriase(skala);
+            String fileName = new SimpleDateFormat("ddMMyyyy_HHmmss").format(new Date())
+                    + "_" + noRawat.replace("/", "") + "_TriaseSkala" + skala;
+
+            Valid.MyReportPDFqryUpload("rptLembarTriaseSkala" + skala + ".jasper", "report",
+                    "::[ Triase Skala " + skala + " ]::",
+                    "select * from temporary where temporary.temp37='" + akses.getalamatip() + "' order by temporary.no",
+                    fileName, param);
+
+            File pdf = new File("tmpPDF" + File.separator + fileName + ".pdf");
+            if (!pdf.isFile() || pdf.length() <= 0) {
+                JOptionPane.showMessageDialog(null, "File PDF lembar triase gagal dibuat atau masih kosong.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (uploadLembarTriase(pdf, noRawat)) {
+                if (!pdf.delete()) {
+                    System.out.println("File PDF sementara gagal dihapus: " + pdf.getAbsolutePath());
+                }
+            }
+        } finally {
+            this.setCursor(Cursor.getDefaultCursor());
+            BtnUploadTriase.setEnabled(akses.getdata_triase_igd());
+        }
+    }//GEN-LAST:event_BtnUploadTriaseActionPerformed
+
+    private boolean uploadLembarTriase(File pdf, String noRawat) {
+        HttpClient httpClient = null;
+        try {
+            String kodeberkas = Sequel.cariIsi("select kode from master_berkas_digital where nama like '%TRIASE IGD%' limit 1");
+            if (kodeberkas.equals("")) {
+                kodeberkas = Sequel.cariIsi("select kode from master_berkas_digital where nama like '%TRIASE%' limit 1");
+            }
+            if (kodeberkas.equals("")) {
+                JOptionPane.showMessageDialog(null,
+                        "Kode berkas digital 'TRIASE IGD' belum tersedia di master_berkas_digital.",
+                        "Kode Berkas Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+
+            byte[] data = FileUtils.readFileToByteArray(pdf);
+            httpClient = new DefaultHttpClient();
+            HttpPost postRequest = new HttpPost("http://" + koneksiDB.HOSTHYBRIDWEB() + ":" + koneksiDB.PORTWEB() + "/"
+                    + koneksiDB.HYBRIDWEB() + "/upload.php?doc=berkasrawat/pages/upload/");
+            MultipartEntity reqEntity = new MultipartEntity(HttpMultipartMode.BROWSER_COMPATIBLE);
+            reqEntity.addPart("file", new ByteArrayBody(data, "application/pdf", pdf.getName()));
+            postRequest.setEntity(reqEntity);
+
+            HttpResponse response = httpClient.execute(postRequest);
+            int statusCode = response.getStatusLine().getStatusCode();
+            if (statusCode < 200 || statusCode >= 300) {
+                JOptionPane.showMessageDialog(null,
+                        "File lembar triase gagal disimpan ke server.\nStatus HTTP: " + statusCode,
+                        "Upload Gagal", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+
+            String lokasiFile = "pages/upload/" + pdf.getName();
+            boolean simpanBerhasil;
+            if (Sequel.cariInteger("select count(*) from berkas_digital_perawatan where no_rawat='" + noRawat + "' and kode='" + kodeberkas + "'") > 0) {
+                simpanBerhasil = Sequel.mengedittf("berkas_digital_perawatan", "no_rawat=? and kode=?", "lokasi_file=?", 3, new String[]{
+                    lokasiFile, noRawat, kodeberkas
+                });
+            } else {
+                simpanBerhasil = Sequel.menyimpantf("berkas_digital_perawatan", "?,?,?", "No.Rawat", 3, new String[]{
+                    noRawat, kodeberkas, lokasiFile
+                });
+            }
+
+            if (simpanBerhasil) {
+                JOptionPane.showMessageDialog(null, "Upload lembar triase berhasil!", "Informasi", JOptionPane.INFORMATION_MESSAGE);
+                return true;
+            } else {
+                JOptionPane.showMessageDialog(null, "Upload berhasil dikirim, tetapi gagal disimpan ke database.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+        } catch (Exception e) {
+            System.out.println("Upload error: " + e);
+            JOptionPane.showMessageDialog(null, "Terjadi kesalahan saat upload: " + e.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
+            return false;
+        } finally {
+            if (httpClient != null) {
+                httpClient.getConnectionManager().shutdown();
+            }
+        }
+    }
+
     /**
     * @param args the command line arguments
     */
@@ -4523,6 +4808,7 @@ public final class RMTriaseIGD extends javax.swing.JDialog {
     private widget.Button BtnPrint;
     private widget.Button BtnPrint1;
     private widget.Button BtnSimpan;
+    private widget.Button BtnUploadTriase;
     private widget.Button BtnTambahPemeriksaan;
     private widget.Button BtnTambahPemeriksaan1;
     private widget.Button BtnTambahSkala1;
@@ -5140,6 +5426,7 @@ public final class RMTriaseIGD extends javax.swing.JDialog {
         BtnHapus.setEnabled(akses.getdata_triase_igd());
         BtnPrint.setEnabled(akses.getdata_triase_igd());
         BtnEdit.setEnabled(akses.getdata_triase_igd());  
+        BtnUploadTriase.setEnabled(akses.getdata_triase_igd());
         BtnTambahPemeriksaan.setEnabled(akses.getmaster_triase_pemeriksaan());
         BtnTambahPemeriksaan1.setEnabled(akses.getmaster_triase_pemeriksaan());
         BtnTambahSkala1.setEnabled(akses.getmaster_triase_skala1());
