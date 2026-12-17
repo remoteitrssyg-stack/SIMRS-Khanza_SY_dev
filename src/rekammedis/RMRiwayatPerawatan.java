@@ -32,8 +32,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
@@ -63,6 +67,10 @@ public final class RMRiwayatPerawatan extends javax.swing.JDialog {
     private HttpClient http = new HttpClient();
     private GetMethod get;
     private DlgCariPasien pasien=new DlgCariPasien(null,true);
+    // Pemuat asinkron progresif untuk riwayat perawatan (RMRiwayatPerawatan).
+    // Query berat dijalankan di luar EDT agar UI tidak terasa "stuck", hasil ditampilkan bertahap.
+    private final ExecutorService executorRiwayat=Executors.newSingleThreadExecutor();
+    private volatile int tokenMuat=0;
 
     /** Creates new form DlgLhtBiaya
      * @param parent
@@ -2066,30 +2074,47 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
         if(NoRM.getText().trim().equals("")||NmPasien.getText().equals("")){
             JOptionPane.showMessageDialog(null,"Pasien masih kosong...!!!");
         }else{
+            final int tabTerpilih=TabRawat.getSelectedIndex();
+            final int token=++tokenMuat;
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-            switch (TabRawat.getSelectedIndex()) {
-                case 0:
-                    tampilKunjungan();
-                    break;
-                case 1:
-                    tampilSoapi();
-                    break;
-                case 2:
-                    tampilPerawatan();
-                    break;
-                case 3:
-                    tampilPembelian();
-                    break;
-                case 4:
-                    tampilPiutang();
-                    break;
-                case 5:
-                    tampilRetensi();
-                    break;
-                default:
-                    break;
+            try{
+                executorRiwayat.submit(() -> {
+                    try{
+                        switch (tabTerpilih) {
+                            case 0:
+                                tampilKunjungan();
+                                break;
+                            case 1:
+                                tampilSoapi();
+                                break;
+                            case 2:
+                                tampilPerawatan();
+                                break;
+                            case 3:
+                                tampilPembelian();
+                                break;
+                            case 4:
+                                tampilPiutang();
+                                break;
+                            case 5:
+                                tampilRetensi();
+                                break;
+                            default:
+                                break;
+                        }
+                    }catch(Exception ex){
+                        System.out.println("Notifikasi Pemuatan Riwayat : "+ex);
+                    }finally{
+                        SwingUtilities.invokeLater(() -> {
+                            if(token==tokenMuat){
+                                setCursor(Cursor.getDefaultCursor());
+                            }
+                        });
+                    }
+                });
+            }catch(RejectedExecutionException ex){
+                this.setCursor(Cursor.getDefaultCursor());
             }
-            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_BtnCari1ActionPerformed
 
@@ -2644,8 +2669,120 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
         }
     }
     
+    /**
+     * Menambahkan satu baris ke tabel registrasi melalui EDT sehingga view selalu ter-refresh.
+     * Dipanggil dari thread background selama pemuatan asinkron progresif.
+     */
+    private void tambahBarisAsync(final String[] baris){
+        SwingUtilities.invokeLater(() -> tabModeRegistrasi.addRow(baris));
+    }
+
+    // Posisi karakter htmlContent yang sudah dikirim ke editor (untuk pengiriman bertahap/inkremental).
+    private volatile int panjangTerkirim=0;
+
+    /**
+     * Menyiapkan editor HTML kosong sebagai wadah tampilan bertahap.
+     * Dipanggil sekali di awal tiap pemuatan (dari thread background).
+     */
+    private void mulaiProgresif(final widget.editorpane editor, final boolean pakaiTabelLuar){
+        panjangTerkirim=0;
+        final int token=tokenMuat;
+        SwingUtilities.invokeLater(() -> {
+            if(token!=tokenMuat){ return; }
+            if(editor==null){ return; }
+            if(pakaiTabelLuar){
+                editor.setText("<html><body><table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'></table></body></html>");
+            }else{
+                editor.setText("<html><body></body></html>");
+            }
+            editor.setCaretPosition(0);
+        });
+    }
+
+    /**
+     * Mengirim bagian htmlContent yang belum terkirim ke editor secara inkremental (append),
+     * sehingga EDT hanya mem-parse potongan baru (bukan seluruh dokumen) => UI tidak tersendat.
+     * Bila penambahan inkremental gagal, otomatis kembali ke render penuh sebagai fallback.
+     */
+    private void kirimProgresif(final widget.editorpane editor, final boolean pakaiTabelLuar){
+        if(htmlContent==null || panjangTerkirim>=htmlContent.length()){ return; }
+        final int token=tokenMuat;
+        final String fragmen=htmlContent.substring(panjangTerkirim);
+        final String htmlPenuh=(pakaiTabelLuar
+                ?"<html><table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'>"+htmlContent.toString()+"</table></html>"
+                :"<html>"+htmlContent.toString()+"</html>");
+        panjangTerkirim=htmlContent.length();
+        SwingUtilities.invokeLater(() -> {
+            if(token!=tokenMuat){ return; }
+            if(editor==null){ return; }
+            try{
+                javax.swing.text.html.HTMLDocument doc=(javax.swing.text.html.HTMLDocument)editor.getDocument();
+                javax.swing.text.Element kontainer=ambilKontainerHtml(doc, pakaiTabelLuar);
+                if(kontainer==null){
+                    throw new IllegalStateException("kontainer HTML tidak ditemukan");
+                }
+                doc.insertBeforeEnd(kontainer, fragmen);
+            }catch(Exception ex){
+                editor.setText(htmlPenuh);
+            }
+        });
+    }
+
+    /**
+     * Render penuh (tanpa inkremental) untuk retensi yang isinya berupa tabel tersendiri.
+     */
+    private void tampilkanProgresifRetensi(final widget.editorpane editor){
+        final int token=tokenMuat;
+        final String html="<html>"+htmlContent.toString()+"</html>";
+        SwingUtilities.invokeLater(() -> {
+            if(token!=tokenMuat){ return; }
+            if(editor!=null){
+                editor.setText(html);
+            }
+        });
+    }
+
+    /** Mencari elemen wadah di dalam dokumen HTML: elemen <table> pertama, atau <body>. */
+    private javax.swing.text.Element ambilKontainerHtml(javax.swing.text.html.HTMLDocument doc, boolean pakaiTabelLuar){
+        javax.swing.text.Element root=doc.getDefaultRootElement();
+        javax.swing.text.Element body=root;
+        for(int x=0;x<root.getElementCount();x++){
+            javax.swing.text.Element el=root.getElement(x);
+            if("body".equalsIgnoreCase(el.getName())){
+                body=el;
+                break;
+            }
+        }
+        if(!pakaiTabelLuar){
+            return body;
+        }
+        return ambilElemenTabel(body);
+    }
+
+    private javax.swing.text.Element ambilElemenTabel(javax.swing.text.Element el){
+        if(el==null){ return null; }
+        for(int x=0;x<el.getElementCount();x++){
+            javax.swing.text.Element anak=el.getElement(x);
+            if("table".equalsIgnoreCase(anak.getName())){
+                return anak;
+            }
+            javax.swing.text.Element hasil=ambilElemenTabel(anak);
+            if(hasil!=null){
+                return hasil;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void dispose() {
+        tokenMuat++;
+        executorRiwayat.shutdownNow();
+        super.dispose();
+    }
+
     private void tampilKunjungan() {
-        Valid.tabelKosong(tabModeRegistrasi);
+        SwingUtilities.invokeLater(() -> Valid.tabelKosong(tabModeRegistrasi));
         try{   
             if(R1.isSelected()==true){
                 ps=koneksi.prepareStatement(
@@ -2695,7 +2832,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                 rs=ps.executeQuery();
                 while(rs.next()){
                     i++;
-                    tabModeRegistrasi.addRow(new String[]{
+                    tambahBarisAsync(new String[]{
                         i+"",rs.getString("no_rawat"),rs.getString("tgl_registrasi"),rs.getString("jam_reg"),
                         rs.getString("kd_dokter"),rs.getString("nm_dokter"),rs.getString("umurdaftar")+" "+rs.getString("sttsumur"),
                         rs.getString("kd_poli")+" "+rs.getString("nm_poli"),rs.getString("png_jawab")
@@ -2709,7 +2846,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                         ps2.setString(1,rs.getString("no_rawat"));
                         rs2=ps2.executeQuery();
                         while(rs2.next()){                            
-                            tabModeRegistrasi.addRow(new String[]{
+                            tambahBarisAsync(new String[]{
                                 "",rs.getString("no_rawat"),rs.getString("tgl_registrasi"),"",
                                 rs2.getString("kd_dokter"),rs2.getString("nm_dokter"),rs.getString("umurdaftar")+" "+rs.getString("sttsumur"),
                                 rs2.getString("kd_poli")+" "+rs2.getString("nm_poli"),rs.getString("png_jawab")
@@ -2744,7 +2881,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                         ps2.setString(1,rs.getString("no_rawat"));
                         rs2=ps2.executeQuery();
                         while(rs2.next()){                            
-                            tabModeRegistrasi.addRow(new String[]{
+                            tambahBarisAsync(new String[]{
                                 "",rs.getString("no_rawat"),rs2.getString("tgl_masuk"),rs2.getString("jam_masuk"),
                                 kddpjp,dpjp,rs.getString("umurdaftar")+" "+rs.getString("sttsumur"),
                                 rs2.getString("kd_kamar")+" "+rs2.getString("nm_bangsal"),rs.getString("png_jawab")
@@ -2793,6 +2930,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
     private void tampilPerawatan() {
         try{   
             htmlContent = new StringBuilder();
+            mulaiProgresif(LoadHTMLRiwayatPerawatan, true);
             if(R1.isSelected()==true){
                 ps=koneksi.prepareStatement(
                     "select reg_periksa.no_reg,reg_periksa.no_rawat,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,"+
@@ -4907,15 +5045,10 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                     htmlContent.append(
                         "<tr class='isi'><td></td><td colspan='3' align='right'>&nbsp;</tr>"
                     );
-                    
+                    kirimProgresif(LoadHTMLRiwayatPerawatan, true);
                 }
                 
-                LoadHTMLRiwayatPerawatan.setText(
-                    "<html>"+
-                      "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'>"+
-                       htmlContent.toString()+
-                      "</table>"+
-                    "</html>");
+                kirimProgresif(LoadHTMLRiwayatPerawatan, true);
             } catch (Exception e) {
                 System.out.println("Notifikasi : "+e);
             } finally{
@@ -4934,6 +5067,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
     private void tampilSoapi() {
         try {
             htmlContent = new StringBuilder();
+            mulaiProgresif(LoadHTMLSOAPI, true);
             htmlContent.append(                             
                 "<tr class='isi'>"+
                     "<td valign='middle' bgcolor='#FFFAF8' align='center' width='5%'>Tgl.Reg</td>"+
@@ -5101,6 +5235,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                             "</td>"+
                         "</tr>"
                     );
+                    kirimProgresif(LoadHTMLSOAPI, true);
                 }
             } catch (Exception e) {
                 System.out.println("Notif : "+e);
@@ -5113,12 +5248,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                 }
             }
             
-            LoadHTMLSOAPI.setText(
-                    "<html>"+
-                      "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'>"+
-                       htmlContent.toString()+
-                      "</table>"+
-                    "</html>");
+            kirimProgresif(LoadHTMLSOAPI, true);
         } catch (Exception e) {
             System.out.println("laporan.DlgRL4A.prosesCari() 5 : "+e);
         } 
@@ -5127,6 +5257,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
     private void tampilPembelian() {
         try{
             htmlContent = new StringBuilder();
+            mulaiProgresif(LoadHTMLPembelian, true);
             htmlContent.append(
                 "<tr class='isi'>"+
                     "<td valign='top' bgcolor='#FFFAF8' align='center' width='7%'>No.Nota</td>"+
@@ -5337,6 +5468,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                                 "</table>"+
                             "</td>"+
                         "</tr>");
+                    kirimProgresif(LoadHTMLPembelian, true);
                 }
             } catch (Exception e) {
                 System.out.println("Notifikasi 1 : "+e);
@@ -5348,12 +5480,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                     ps.close();
                 }
             }
-            LoadHTMLPembelian.setText(
-                    "<html>"+
-                      "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'>"+
-                       htmlContent.toString()+
-                      "</table>"+
-                    "</html>");
+            kirimProgresif(LoadHTMLPembelian, true);
         }catch (Exception e) {
             System.out.println("Notif : "+e);
         } 
@@ -5362,6 +5489,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
     private void tampilPiutang() {
         try{
             htmlContent = new StringBuilder();
+            mulaiProgresif(LoadHTMLPiutang, true);
             htmlContent.append(
                 "<tr class='isi'>"+
                     "<td valign='top' bgcolor='#FFFAF8' align='center' width='11%'>No.Nota</td>"+
@@ -5384,7 +5512,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                     "piutang.nip,petugas.nama, piutang.no_rkm_medis,piutang.nm_pasien,piutang.jns_jual,"+
                     "bangsal.nm_bangsal,piutang.catatan from piutang inner join petugas on piutang.nip=petugas.nip "+
                     " inner join bangsal on piutang.kd_bangsal=bangsal.kd_bangsal where piutang.no_rkm_medis=? "+
-                    " order by piutang.tgl_piutang order by penjualan.tgl_jual ");
+                    " order by piutang.tgl_piutang ");
             }else if(R3.isSelected()==true){
                 ps=koneksi.prepareStatement(
                     "select piutang.nota_piutang, piutang.tgl_piutang, "+
@@ -5484,6 +5612,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                                 "</table>"+
                             "</td>"+
                         "</tr>");
+                    kirimProgresif(LoadHTMLPiutang, true);
                 }
             } catch (Exception e) {
                 System.out.println("Notif 2 : "+e);
@@ -5495,12 +5624,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                     ps.close();
                 }
             }
-            LoadHTMLPiutang.setText(
-                    "<html>"+
-                      "<table width='100%' border='0' align='center' cellpadding='3px' cellspacing='0' class='tbl_form'>"+
-                       htmlContent.toString()+
-                      "</table>"+
-                    "</html>");
+            kirimProgresif(LoadHTMLPiutang, true);
         }catch (Exception e) {
             System.out.println("Notif 1 : "+e);
         } 
@@ -5550,7 +5674,7 @@ private void BtnPasienKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                     rs3.close();
                 }
             }
-            LoadHTMLRetensi.setText("<html>"+htmlContent.toString()+"</html>");
+            tampilkanProgresifRetensi(LoadHTMLRetensi);
         }catch(Exception e){
             System.out.println("Notifikasi : "+e);
         }

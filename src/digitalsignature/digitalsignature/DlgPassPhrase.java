@@ -10,16 +10,15 @@ import java.awt.event.KeyEvent;
 import java.sql.Connection;
 import javax.swing.JOptionPane;
 import java.io.File;
-import java.net.http.HttpResponse;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import org.apache.commons.io.FileUtils;
-import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.entity.ContentType;
 import org.apache.http.entity.mime.HttpMultipartMode;
-import org.apache.http.entity.mime.MultipartEntity;
-import org.apache.http.entity.mime.content.ByteArrayBody;
-import org.apache.http.impl.client.DefaultHttpClient;
+import org.apache.http.entity.mime.MultipartEntityBuilder;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -426,15 +425,15 @@ public class DlgPassPhrase extends javax.swing.JDialog {
 void uploadPdf(String FileName,String docpath){
     try{
         File file =new File("tempfile/"+FileName);
-        byte[] data = new byte[(int) file.length()];
-        data = FileUtils.readFileToByteArray(file);
-        HttpClient httpClient = new DefaultHttpClient();
+        byte[] data = FileUtils.readFileToByteArray(file);
+        CloseableHttpClient httpClient = HttpClients.createDefault();
         HttpPost postRequest = new HttpPost("http://"+koneksiDB.HOSTHYBRIDWEB()+":"+koneksiDB.PORTWEB()+"/"+koneksiDB.HYBRIDWEB()+"/berkastte/upload.php?doc="+docpath);
-        ByteArrayBody fileData = new ByteArrayBody(data, FileName);
-        MultipartEntity reqEntity = new MultipartEntity(HttpMultipartMode.BROWSER_COMPATIBLE);
-        reqEntity.addPart("file", fileData); 
-        postRequest.setEntity(reqEntity);
-        HttpResponse response = (HttpResponse) httpClient.execute(postRequest); 
+        postRequest.setEntity(MultipartEntityBuilder.create()
+                .setMode(HttpMultipartMode.BROWSER_COMPATIBLE)
+                .addBinaryBody("file", data, ContentType.DEFAULT_BINARY, FileName)
+                .build());
+        httpClient.execute(postRequest);
+        httpClient.close();
         deleteFile();
         }catch (Exception e){
             System.out.println(e);

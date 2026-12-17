@@ -1779,7 +1779,7 @@ private static class DataBerkasHasilPenunjang {
                 + "ifnull(detail_periksa_lab.jam,'') as jam, ifnull(jns_perawatan_lab.nm_perawatan,'') as nm_perawatan, "
                 + "ifnull(template_laboratorium.Pemeriksaan,ifnull(jns_perawatan_lab.nm_perawatan,'Pemeriksaan Lab')) as pemeriksaan, "
                 + "ifnull(detail_periksa_lab.nilai,'') as nilai, ifnull(template_laboratorium.satuan,'') as satuan, "
-                + "ifnull(detail_periksa_lab.nilai_rujukan,'') as nilai_rujukan, ifnull(detail_periksa_lab.keterangan,'') as keterangan, ifnull(permintaan_detail_permintaan_lab.kd_jenis_prw,permintaan_pemeriksaan_lab.kd_jenis_prw) as kd_jenis_prw, ifnull(permintaan_detail_permintaan_lab.id_template,'') as id_template, "
+                + "ifnull(detail_periksa_lab.nilai_rujukan,'') as nilai_rujukan, ifnull(detail_periksa_lab.keterangan,'') as keterangan, "
                 + "ifnull(detail_periksa_lab.kd_jenis_prw,'') as kd_jenis_prw, ifnull(detail_periksa_lab.id_template,'') as id_template "
                 + "from detail_periksa_lab inner join reg_periksa on reg_periksa.no_rawat=detail_periksa_lab.no_rawat "
                 + "left join template_laboratorium on template_laboratorium.id_template=detail_periksa_lab.id_template "

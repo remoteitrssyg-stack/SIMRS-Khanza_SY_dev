@@ -77,7 +77,7 @@ public class DlgPemberianObat extends javax.swing.JDialog {
     private Jurnal jur=new Jurnal();
     private final Properties prop = new Properties();
     private int jmlparsial=0;
-    private boolean sukses=true,hapusdata=true;
+    private boolean sukses=true,hapusdata=true,abaikanPerubahanTanggal=false;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean ceksukses = false;
     
@@ -163,6 +163,86 @@ public class DlgPemberianObat extends javax.swing.JDialog {
             aktifkanparsial="no";
             aktifkanbatch = "no";
         }
+        pasangListenerTanggal();
+    }
+
+    private void pasangListenerTanggal(){
+        Timer timerTanggal=new Timer(250, new ActionListener(){
+            @Override
+            public void actionPerformed(ActionEvent e){
+                muatUlangData();
+            }
+        });
+        timerTanggal.setRepeats(false);
+        java.awt.event.ItemListener listenerTanggal=new java.awt.event.ItemListener(){
+            @Override
+            public void itemStateChanged(java.awt.event.ItemEvent evt){
+                if(abaikanPerubahanTanggal){
+                    return;
+                }
+                if(evt.getStateChange()!=java.awt.event.ItemEvent.SELECTED){
+                    return;
+                }
+                timerTanggal.restart();
+            }
+        };
+        javax.swing.event.DocumentListener listenerEditor=new javax.swing.event.DocumentListener(){
+            @Override
+            public void insertUpdate(DocumentEvent e){
+                if(abaikanPerubahanTanggal){ return; }
+                timerTanggal.restart();
+            }
+            @Override
+            public void removeUpdate(DocumentEvent e){
+                if(abaikanPerubahanTanggal){ return; }
+                timerTanggal.restart();
+            }
+            @Override
+            public void changedUpdate(DocumentEvent e){
+                if(abaikanPerubahanTanggal){ return; }
+                timerTanggal.restart();
+            }
+        };
+        DTPCari1.addItemListener(listenerTanggal);
+        DTPCari2.addItemListener(listenerTanggal);
+        pasangListenerEditorTanggal(DTPCari1,listenerEditor);
+        pasangListenerEditorTanggal(DTPCari2,listenerEditor);
+    }
+
+    private void pasangListenerEditorTanggal(widget.Tanggal picker,javax.swing.event.DocumentListener listener){
+        try{
+            java.awt.Component editor=picker.getEditor().getEditorComponent();
+            if(editor instanceof javax.swing.text.JTextComponent){
+                ((javax.swing.text.JTextComponent)editor).getDocument().addDocumentListener(listener);
+            }
+        }catch(Exception ex){
+        }
+    }
+
+    private String getTanggalPilih(widget.Tanggal picker){
+        try{
+            Object item=picker.getEditor().getItem();
+            String teks=item==null?"":item.toString().trim();
+            if(!teks.equals("")){
+                java.text.SimpleDateFormat sdf=new java.text.SimpleDateFormat("dd-MM-yyyy");
+                sdf.setLenient(false);
+                sdf.parse(teks);
+                return teks;
+            }
+        }catch(Exception ex){
+        }
+        Object sel=picker.getSelectedItem();
+        return sel==null?"":sel.toString();
+    }
+
+    private void muatUlangData(){
+        SwingUtilities.invokeLater(() -> {
+            if(lokasi.equals("")){
+                tampilPO();
+            }else{
+                tampilPO2();
+            }
+        });
     }
 
     //private DlgCariObatPenyakit dlgobtpny=new DlgCariObatPenyakit(null,false);
@@ -909,7 +989,7 @@ public class DlgPemberianObat extends javax.swing.JDialog {
                 if(!TCariPasien.getText().equals("")){
                    pas=" and reg_periksa.no_rkm_medis='"+TCariPasien.getText()+"' "; 
                 }
-                tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(DTPCari1.getSelectedItem()+"")+"' and '"+Valid.SetTgl(DTPCari2.getSelectedItem()+"")+"' "+pas;        
+                tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(getTanggalPilih(DTPCari1))+"' and '"+Valid.SetTgl(getTanggalPilih(DTPCari2))+"' "+pas;        
                 Valid.MyReportqry("rptBrObt.jasper","report","::[ Rekam Data Pemberian Obat (UMUM) ]::",
                        "select detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,"+
                        "detail_pemberian_obat.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,"+
@@ -1169,7 +1249,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             if(!TCariPasien.getText().equals("")){
                pas=" and reg_periksa.no_rkm_medis='"+TCariPasien.getText()+"' "; 
             }
-            tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(DTPCari1.getSelectedItem()+"")+"' and '"+Valid.SetTgl(DTPCari2.getSelectedItem()+"")+"' "+pas;        
+            tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(getTanggalPilih(DTPCari1))+"' and '"+Valid.SetTgl(getTanggalPilih(DTPCari2))+"' "+pas;        
             Valid.MyReportqry("rptBrObt2.jasper","report","::[ Rekam Data Pemberian Obat (UMUM) ]::","select detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,"+
                    "detail_pemberian_obat.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,"+
                    "detail_pemberian_obat.kode_brng,databarang.nama_brng,detail_pemberian_obat.embalase,detail_pemberian_obat.tuslah,"+
@@ -1352,7 +1432,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         if(!TCariPasien.getText().equals("")){
            pas=" and reg_periksa.no_rkm_medis='"+TCariPasien.getText()+"' "; 
         }
-        tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(DTPCari1.getSelectedItem()+"")+"' and '"+Valid.SetTgl(DTPCari2.getSelectedItem()+"")+"' "+pas;        
+        tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(getTanggalPilih(DTPCari1))+"' and '"+Valid.SetTgl(getTanggalPilih(DTPCari2))+"' "+pas;        
         sql="select detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,"+
            "detail_pemberian_obat.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,"+
            "detail_pemberian_obat.kode_brng,databarang.nama_brng,detail_pemberian_obat.embalase,detail_pemberian_obat.tuslah,"+
@@ -1421,7 +1501,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         if(!TCariPasien.getText().equals("")){
            pas=" and reg_periksa.no_rkm_medis='"+TCariPasien.getText()+"' "; 
         }
-        tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(DTPCari1.getSelectedItem()+"")+"' and '"+Valid.SetTgl(DTPCari2.getSelectedItem()+"")+"' and detail_pemberian_obat.kd_bangsal='"+lokasi+"' "+pas;        
+        tgl=" detail_pemberian_obat.tgl_perawatan between '"+Valid.SetTgl(getTanggalPilih(DTPCari1))+"' and '"+Valid.SetTgl(getTanggalPilih(DTPCari2))+"' and detail_pemberian_obat.kd_bangsal='"+lokasi+"' "+pas;        
         sql="select detail_pemberian_obat.tgl_perawatan,detail_pemberian_obat.jam,"+
            "detail_pemberian_obat.no_rawat,reg_periksa.no_rkm_medis,pasien.nm_pasien,"+
            "detail_pemberian_obat.kode_brng,databarang.nama_brng,detail_pemberian_obat.embalase,detail_pemberian_obat.tuslah,"+
@@ -1523,8 +1603,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             BtnObat2.setEnabled(false);
             BtnObat3.setEnabled(true);
         }
+        abaikanPerubahanTanggal=true;
         DTPCari1.setDate(tgl1);
         DTPCari2.setDate(tgl2);
+        abaikanPerubahanTanggal=false;
     }
     
     public void setNoRm2(String norwt, Date tgl1, Date tgl2,String statuspasien) {
@@ -1546,8 +1628,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             BtnObat2.setEnabled(false);
             BtnObat3.setEnabled(true);
         }
+        abaikanPerubahanTanggal=true;
         DTPCari1.setDate(tgl1);
         DTPCari2.setDate(tgl2);
+        abaikanPerubahanTanggal=false;
         ChkInput.setSelected(false);
         isForm();
     }
@@ -1572,8 +1656,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             BtnObat3.setEnabled(true);
         }
         ChkJln.setSelected(false);
+        abaikanPerubahanTanggal=true;
         DTPCari1.setDate(tgl1);
         DTPCari2.setDate(tgl2);
+        abaikanPerubahanTanggal=false;
         ChkInput.setSelected(true);
         isForm();
     }

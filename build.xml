@@ -70,4 +70,23 @@
     nbproject/build-impl.xml file. 
 
     -->
+
+    <!-- Salin folder resource ke dist setelah JAR dibuat.
+         Folder ini wajib ada di working directory agar aplikasi
+         dapat menemukan setting (database.xml), laporan (.jasper),
+         cache, dan gambar. -->
+    <target name="-post-jar">
+        <copy todir="${dist.dir}/setting">
+            <fileset dir="setting"/>
+        </copy>
+        <copy todir="${dist.dir}/report">
+            <fileset dir="report"/>
+        </copy>
+        <copy todir="${dist.dir}/cache">
+            <fileset dir="cache"/>
+        </copy>
+        <copy todir="${dist.dir}/gambar">
+            <fileset dir="gambar"/>
+        </copy>
+    </target>
 </project>
