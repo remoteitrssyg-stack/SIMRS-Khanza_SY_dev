@@ -1,6 +1,5 @@
 package simrskhanza;
 
-import fungsi.koneksiDB;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -113,19 +112,10 @@ public class SIMRSKhanza {
 //    }
     
 private static String getServerVersion() throws IOException {
-    String host = koneksiDB.HOSTHYBRIDWEB();
-    String port = koneksiDB.PORTWEB();
-    String hybridWeb = koneksiDB.HYBRIDWEB();
+    // Memakai sumber yang SAMA dengan proses unduh (settingupdate/config.xml),
+    // agar mengubah URL di situ benar-benar mengubah server cek versi sekaligus unduh.
+    String serverURL = ambilURLServerUpdate() + "/serverversion.txt";
 
-    if (hybridWeb.startsWith("/")) {
-        hybridWeb = hybridWeb.substring(1);
-    }
-    if (hybridWeb.endsWith("/")) {
-        hybridWeb = hybridWeb.substring(0, hybridWeb.length() - 1);
-    }
-
-    String serverURL = "http://" + host + ":" + port + "/" + hybridWeb + "/serverupdate/serverversion.txt";
-    
     System.out.println("Mengecek pembaruan sistem...");
 
     StringBuilder version = new StringBuilder();
@@ -149,6 +139,27 @@ private static String getServerVersion() throws IOException {
     }
 
     return serverVersion.isEmpty() ? "Tidak ditemukan" : serverVersion;
+}
+
+/**
+ * Membaca URL server pembaruan dari settingupdate/config.xml.
+ * Inilah satu-satunya acuan alamat server, dipakai untuk cek versi (serverversion.txt)
+ * maupun untuk mengunduh berkas pembaruan (dataupdate.zip).
+ */
+private static String ambilURLServerUpdate() throws IOException {
+    Properties propServ = new Properties();
+    try (FileInputStream in = new FileInputStream("settingupdate/config.xml")) {
+        propServ.loadFromXML(in);
+    }
+    String url = propServ.getProperty("URLSERVERUPDATE");
+    if (url == null || url.trim().isEmpty()) {
+        throw new IOException("URLSERVERUPDATE tidak ditemukan di settingupdate/config.xml");
+    }
+    url = url.trim();
+    while (url.endsWith("/")) {
+        url = url.substring(0, url.length() - 1);
+    }
+    return url;
 }
 
     private static String readLocalVersion() throws IOException {
@@ -240,7 +251,6 @@ private static String getServerVersion() throws IOException {
 //    }
 
 private static void performAutoUpdate(String serverVersion) {
-    Properties propServ = new Properties();
     String URLSERVER = "";
     String VERSION_URL = "";
     String localVersionPath = "settingupdate/localversion.txt";
@@ -251,8 +261,7 @@ private static void performAutoUpdate(String serverVersion) {
     String extractedDirPath = destinationDir + File.separator + "dataupdate_tmp";
 
     try {
-        propServ.loadFromXML(new FileInputStream("settingupdate/config.xml"));
-        URLSERVER = propServ.getProperty("URLSERVERUPDATE");
+        URLSERVER = ambilURLServerUpdate();
         VERSION_URL = URLSERVER + "/" + serverVersionFile;
 
         if (URLSERVER == null || URLSERVER.isEmpty()) {
