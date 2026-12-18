@@ -210,6 +210,17 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
              public Class getColumnClass(int columnIndex) {
                 return types [columnIndex];
              }
+             @Override
+             public void setValueAt(Object aValue, int row, int columnIndex) {
+                // Kolom angka yang dikosongkan lewat editor Swing dapat menghasilkan null
+                // sehingga memicu NullPointerException saat data dibaca ulang.
+                // Ganti dengan nilai bawaan sesuai tipe kolom.
+                Object nilai = aValue;
+                if (nilai == null || (nilai instanceof String && ((String) nilai).trim().isEmpty())) {
+                    nilai = (types[columnIndex] == java.lang.Double.class) ? 0 : "";
+                }
+                super.setValueAt(nilai, row, columnIndex);
+             }
         };
 
         tbDetailResepObatRacikan.setModel(tabModeDetailResepRacikan);
@@ -3666,6 +3677,10 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         } 
     }
 
+    private static String nilaiSel(Object nilai) {
+        return nilai == null ? "" : nilai.toString();
+    }
+
     private void simpanResep() {
         String noRawat = TNoRw.getText();
         String dokterResep = KdDokter.getText();
@@ -3682,26 +3697,26 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         List<String[]> racikan = new ArrayList<>();
         List<String[]> bahanRacikan = new ArrayList<>();
         for (int baris = 0; baris < tbResep.getRowCount(); baris++) {
-            String jumlahObat = tbResep.getValueAt(baris, 1).toString();
+            String jumlahObat = nilaiSel(tbResep.getValueAt(baris, 1));
             if (Valid.SetAngka(jumlahObat) > 0) {
-                obat.add(new String[]{tbResep.getValueAt(baris, 3).toString(), jumlahObat,
-                    tbResep.getValueAt(baris, 2).toString(), tbResep.getValueAt(baris, 0).toString()});
+                obat.add(new String[]{nilaiSel(tbResep.getValueAt(baris, 3)), jumlahObat,
+                    nilaiSel(tbResep.getValueAt(baris, 2)), nilaiSel(tbResep.getValueAt(baris, 0))});
             }
         }
         for (int baris = 0; baris < tbObatResepRacikan.getRowCount(); baris++) {
-            if (Valid.SetAngka(tbObatResepRacikan.getValueAt(baris, 4).toString()) > 0) {
-                racikan.add(new String[]{tbObatResepRacikan.getValueAt(baris, 0).toString(),
-                    tbObatResepRacikan.getValueAt(baris, 1).toString(), tbObatResepRacikan.getValueAt(baris, 2).toString(),
-                    tbObatResepRacikan.getValueAt(baris, 4).toString(), tbObatResepRacikan.getValueAt(baris, 5).toString(),
-                    tbObatResepRacikan.getValueAt(baris, 6).toString()});
+            if (Valid.SetAngka(nilaiSel(tbObatResepRacikan.getValueAt(baris, 4))) > 0) {
+                racikan.add(new String[]{nilaiSel(tbObatResepRacikan.getValueAt(baris, 0)),
+                    nilaiSel(tbObatResepRacikan.getValueAt(baris, 1)), nilaiSel(tbObatResepRacikan.getValueAt(baris, 2)),
+                    nilaiSel(tbObatResepRacikan.getValueAt(baris, 4)), nilaiSel(tbObatResepRacikan.getValueAt(baris, 5)),
+                    nilaiSel(tbObatResepRacikan.getValueAt(baris, 6))});
             }
         }
         for (int baris = 0; baris < tbDetailResepObatRacikan.getRowCount(); baris++) {
-            if (Valid.SetAngka(tbDetailResepObatRacikan.getValueAt(baris, 13).toString()) > 0) {
-                bahanRacikan.add(new String[]{tbDetailResepObatRacikan.getValueAt(baris, 0).toString(),
-                    tbDetailResepObatRacikan.getValueAt(baris, 1).toString(), tbDetailResepObatRacikan.getValueAt(baris, 9).toString(),
-                    tbDetailResepObatRacikan.getValueAt(baris, 11).toString(), tbDetailResepObatRacikan.getValueAt(baris, 12).toString(),
-                    tbDetailResepObatRacikan.getValueAt(baris, 13).toString()});
+            if (Valid.SetAngka(nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 13))) > 0) {
+                bahanRacikan.add(new String[]{nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 0)),
+                    nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 1)), nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 9)),
+                    nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 11)), nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 12)),
+                    nilaiSel(tbDetailResepObatRacikan.getValueAt(baris, 13))});
             }
         }
         if (obat.isEmpty() && racikan.isEmpty() && bahanRacikan.isEmpty()) {

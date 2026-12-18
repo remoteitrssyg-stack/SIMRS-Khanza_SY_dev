@@ -3,8 +3,12 @@ package simrskhanza;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipEntry;
 import javax.swing.JOptionPane;
@@ -23,6 +27,8 @@ public class SIMRSKhanza {
     private static final String PROGRESS_TITLE = "Proses Update Sedang Berlangsung";
     private static boolean mainApplicationStarted = false;
     private static volatile boolean updateApplied = false;
+    // Skrip penerapan yang dipakai bila JAR utama terkunci Windows saat aplikasi berjalan.
+    private static volatile File deferredScript = null;
 
     public static void main(String[] args) {
         CountDownLatch latch = new CountDownLatch(1);
@@ -55,6 +61,7 @@ public class SIMRSKhanza {
                 if (serverVersion.equals(localVersion)) {
                     System.out.println("Tidak ada pembaharuan sistem, membuka aplikasi SIMKES Khanza.");
                     updateForm.updateStatus("Versi terbaru sudah terpasang.");
+                    bersihkanSisaUpdate(); // buang berkas sisa pembaruan agar folder tidak kotor
                     Thread.sleep(1000); // Sedikit delay untuk user melihat
                     runMainApplication();
                 } else {
@@ -327,13 +334,24 @@ private static void performAutoUpdate(String serverVersion) {
             }
 
             try {
-                applyUpdate(extractedDirPath);
-                updateApplied = true; // JAR sudah dikembalikan/diganti -> harus relaunch proses baru
-                updateLocalVersion(localVersionPath, latestVersion);
-                updateForm.updateStatus("Pembaruan berhasil ke versi: " + latestVersion);
-                logSuccess("Pembaruan berhasil ke versi: " + latestVersion);
-                hapusRekursif(new File(extractedDirPath));
-                new File(zipFilePath).delete();
+                List<Path[]> tertunda = applyUpdate(extractedDirPath);
+                if (tertunda.isEmpty()) {
+                    // Seluruh berkas (termasuk JAR) berhasil ditimpa langsung.
+                    updateApplied = true; // JAR berubah -> relaunch proses baru
+                    updateLocalVersion(localVersionPath, latestVersion);
+                    updateForm.updateStatus("Pembaruan berhasil ke versi: " + latestVersion);
+                    hapusRekursif(new File(extractedDirPath));
+                    new File(zipFilePath).delete();
+                } else {
+                    // Ada berkas terkunci (umumnya JAR utama yang sedang dijalankan).
+                    // Versi baru ditulis ke berkas SEMENTARA; skrip penerapan akan
+                    // memindahkannya ke localversion.txt HANYA setelah JAR benar-benar
+                    // berhasil disalin, sehingga versi tidak pernah ditandai baru
+                    // sebelum perbaikan program benar-benar terpasang.
+                    tulisVersiSementara(latestVersion);
+                    deferredScript = buatSkripPenerapan(tertunda, extractedDirPath, zipFilePath);
+                    updateForm.updateStatus("Menerapkan pembaruan setelah aplikasi ditutup...");
+                }
             } catch (IOException e) {
                 logError("Gagal menerapkan pembaruan: " + e.getMessage());
                 updateForm.updateStatus("Pembaruan gagal, memuat versi lama...");
@@ -342,7 +360,6 @@ private static void performAutoUpdate(String serverVersion) {
             }
         } else {
             updateForm.updateStatus("SIMRS sudah versi terbaru.");
-            logSuccess("Tidak ada pembaruan, SIMRS sudah versi terbaru.");
         }
     } catch (IOException ex) {
         logError("Error: " + ex.getMessage());
@@ -357,6 +374,13 @@ private static void performAutoUpdate(String serverVersion) {
 private static synchronized void runMainApplication() {
     if (mainApplicationStarted) return;
     mainApplicationStarted = true;
+
+    // Bila JAR utama terkunci (tidak bisa ditimpa saat aplikasi berjalan), penerapan
+    // diserahkan ke skrip: skrip menunggu proses ini berhenti, menyalin JAR baru,
+    // baru kemudian membuka aplikasi kembali.
+    if (deferredScript != null && jalankanSkripPenerapan(deferredScript)) {
+        return;
+    }
 
     // Setelah pembaruan, JAR di disk sudah diganti sehingga kelas lama tidak bisa dipakai lagi
     // di JVM yang sedang berjalan (inilah penyebab NoClassDefFoundError: simrskhanza/main).
@@ -430,12 +454,25 @@ private static void logError(String message) {
     }
 }
 
-private static void logSuccess(String message) {
-    try (BufferedWriter bw = new BufferedWriter(new FileWriter("update_success.log", true))) {
-        bw.write("[" + java.time.LocalDateTime.now() + "] SUCCESS: " + message);
-        bw.newLine();
-    } catch (IOException e) {
-        System.err.println("Gagal mencatat log sukses: " + e.getMessage());
+/**
+ * Membersihkan berkas sisa proses pembaruan (dataupdate.zip, folder dataupdate_tmp,
+ * skrip penerapan, penanda versi sementara, dan log sukses) supaya folder aplikasi
+ * tidak dipenuhi "sampah". Dipanggil saat aplikasi dibuka dalam keadaan sudah
+ * versi terbaru, yaitu setelah pembaruan benar-benar selesai.
+ */
+private static void bersihkanSisaUpdate() {
+    hapusRekursif(new File("dataupdate_tmp"));
+    hapusBerkas(new File("dataupdate.zip"));
+    hapusBerkas(new File("update_success.log")); // log sukses tidak diperlukan lagi
+    hapusBerkas(new File("update_success.txt")); // kemungkinan sisa dari versi lama
+    hapusBerkas(new File("settingupdate" + File.separator + "localversion.new"));
+    hapusBerkas(new File("terapkan_update.bat")); // skrip penerapan sementara
+}
+
+/** Menghapus satu berkas bila ada (kegagalan diabaikan, mis. berkas masih terkunci). */
+private static void hapusBerkas(File berkas) {
+    if (berkas != null && berkas.exists()) {
+        berkas.delete();
     }
 }
    
@@ -540,29 +577,174 @@ private static void logSuccess(String message) {
         }
     }
 
-    private static void applyUpdate(String extractedDirPath) throws IOException {
+    /**
+     * Menyalin isi folder hasil ekstraksi ke folder aplikasi.
+     *
+     * Berkas JAR aplikasi yang sedang berjalan dikunci oleh Windows sehingga TIDAK
+     * mungkin ditimpa selagi aplikasi masih hidup. Berkas seperti ini tidak dipaksa
+     * disalin (yang tadinya memicu FileSystemException lalu ditelan diam-diam),
+     * melainkan dikumpulkan ke daftar "tertunda" agar disalin oleh skrip penerapan
+     * setelah aplikasi ditutup.
+     *
+     * @return daftar pasangan {sumber, tujuan} berkas yang belum bisa disalin sekarang.
+     */
+    private static List<Path[]> applyUpdate(String extractedDirPath) throws IOException {
         File extractedDir = new File(extractedDirPath);
-        if (extractedDir.exists() && extractedDir.isDirectory()) {
-            Path targetDir = Paths.get(System.getProperty("user.dir")); // Direktori aplikasi utama
+        if (!(extractedDir.exists() && extractedDir.isDirectory())) {
+            throw new FileNotFoundException("Directory tidak ditemukan: " + extractedDirPath);
+        }
 
-            // Salin seluruh isi direktori hasil ekstraksi ke direktori aplikasi utama
-            Files.walk(extractedDir.toPath())
-                .forEach(sourcePath -> {
-                    Path targetPath = targetDir.resolve(extractedDir.toPath().relativize(sourcePath));
-                    try {
-                        if (Files.isDirectory(sourcePath)) {
-                            if (!Files.exists(targetPath)) {
-                                Files.createDirectory(targetPath);
-                            }
+        Path base = extractedDir.toPath();
+        Path targetDir = Paths.get(System.getProperty("user.dir")); // Direktori aplikasi utama
+        File runningJar = runningJarFile();
+        Path runningJarPath = runningJar == null ? null : runningJar.toPath().toAbsolutePath().normalize();
+        List<Path[]> tertunda = new ArrayList<>();
+
+        try (Stream<Path> isi = Files.walk(base)) {
+            for (Path sourcePath : isi.collect(Collectors.toList())) {
+                Path targetPath = targetDir.resolve(base.relativize(sourcePath));
+                try {
+                    if (Files.isDirectory(sourcePath)) {
+                        if (!Files.exists(targetPath)) {
+                            Files.createDirectory(targetPath);
+                        }
+                    } else {
+                        boolean jarYangBerjalan = runningJarPath != null
+                                && targetPath.toAbsolutePath().normalize().equals(runningJarPath);
+                        if (jarYangBerjalan) {
+                            // JAR yang sedang dijalankan -> tunda, jangan timpa.
+                            tertunda.add(new Path[]{sourcePath, targetPath});
                         } else {
                             Files.copy(sourcePath, targetPath, StandardCopyOption.REPLACE_EXISTING);
                         }
-                    } catch (IOException e) {
-                        e.printStackTrace();
                     }
-                });
-        } else {
-            throw new FileNotFoundException("Directory tidak ditemukan: " + extractedDirPath);
+                } catch (IOException e) {
+                    // Berkas lain yang juga sedang terkunci -> tunda ke skrip penerapan.
+                    tertunda.add(new Path[]{sourcePath, targetPath});
+                }
+            }
+        }
+        return tertunda;
+    }
+
+    /** Mengembalikan berkas JAR yang sedang dijalankan, atau null bila dijalankan dari kelas (mis. IDE). */
+    private static File runningJarFile() {
+        try {
+            File jar = new File(SIMRSKhanza.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI());
+            return jar.isFile() ? jar : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Menulis versi baru ke berkas sementara (localversion.new).
+     * Skrip penerapan yang memindahkannya ke localversion.txt setelah JAR sukses disalin.
+     */
+    private static void tulisVersiSementara(String newVersion) throws IOException {
+        File dir = new File("settingupdate");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter("settingupdate/localversion.new"))) {
+            bw.write(newVersion);
+        }
+    }
+
+    /**
+     * Membuat skrip batch yang: menunggu aplikasi ini berhenti -> menimpa JAR utama
+     * (dan berkas terkunci lain) dengan versi baru -> memindahkan penanda versi ->
+     * membersihkan berkas sementara -> membuka kembali aplikasi.
+     */
+    private static File buatSkripPenerapan(List<Path[]> tertunda, String extractedDirPath,
+                                           String zipFilePath) throws IOException {
+        File appDir = new File(System.getProperty("user.dir"));
+        File jar = runningJarFile();
+        String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+        String jarRun = jar == null ? null : jar.getAbsolutePath();
+        long pid = ProcessHandle.current().pid();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("@echo off\r\n");
+        sb.append("setlocal enableextensions\r\n");
+        sb.append("title Penerapan Pembaruan SIMRS\r\n");
+        sb.append("set \"APPDIR=").append(appDir.getAbsolutePath()).append("\"\r\n");
+        sb.append("set \"PID=").append(pid).append("\"\r\n");
+        sb.append("rem Tunggu sampai aplikasi lama benar-benar berhenti\r\n");
+        sb.append(":waitproc\r\n");
+        sb.append("tasklist /FI \"PID eq %PID%\" 2>nul | find \"%PID%\" >nul\r\n");
+        sb.append("if not errorlevel 1 (\r\n");
+        sb.append("  ping -n 2 127.0.0.1 >nul\r\n");
+        sb.append("  goto waitproc\r\n");
+        sb.append(")\r\n");
+        sb.append("ping -n 3 127.0.0.1 >nul\r\n");
+        sb.append("rem Salin berkas yang tadi terkunci (termasuk JAR utama)\r\n");
+        for (Path[] pasangan : tertunda) {
+            sb.append("call :salin \"").append(pasangan[0].toAbsolutePath()).append("\" \"")
+              .append(pasangan[1].toAbsolutePath()).append("\"\r\n");
+            sb.append("if errorlevel 1 goto gagal\r\n");
+        }
+        sb.append("rem Pindahkan penanda versi HANYA setelah JAR berhasil disalin\r\n");
+        sb.append("if exist \"%APPDIR%\\settingupdate\\localversion.new\" "
+                + "move /Y \"%APPDIR%\\settingupdate\\localversion.new\" "
+                + "\"%APPDIR%\\settingupdate\\localversion.txt\" >nul\r\n");
+        sb.append("rem Bersihkan berkas sementara\r\n");
+        sb.append("rmdir /S /Q \"").append(extractedDirPath).append("\" 2>nul\r\n");
+        sb.append("del /Q \"").append(zipFilePath).append("\" 2>nul\r\n");
+        sb.append("cd /D \"%APPDIR%\"\r\n");
+        if (jarRun != null) {
+            sb.append("start \"\" \"").append(javaBin).append("\" -jar \"").append(jarRun).append("\"\r\n");
+        }
+        sb.append("exit /b 0\r\n");
+        sb.append("\r\n");
+        sb.append(":gagal\r\n");
+        sb.append("echo [%date% %time%] ERROR: gagal menimpa JAR baru (masih terkunci)>> "
+                + "\"%APPDIR%\\update_error.log\"\r\n");
+        sb.append("del /Q \"%APPDIR%\\settingupdate\\localversion.new\" 2>nul\r\n");
+        sb.append("rem Buka kembali aplikasi versi lama agar layanan tetap berjalan\r\n");
+        sb.append("cd /D \"%APPDIR%\"\r\n");
+        if (jarRun != null) {
+            sb.append("start \"\" \"").append(javaBin).append("\" -jar \"").append(jarRun).append("\"\r\n");
+        }
+        sb.append("exit /b 1\r\n");
+        sb.append("\r\n");
+        sb.append(":salin\r\n");
+        sb.append("set /a TRY=0\r\n");
+        sb.append(":salin_ulang\r\n");
+        sb.append("copy /Y %1 %2 >nul\r\n");
+        sb.append("if not errorlevel 1 exit /b 0\r\n");
+        sb.append("set /a TRY+=1\r\n");
+        sb.append("if %TRY% GEQ 5 exit /b 1\r\n");
+        sb.append("ping -n 2 127.0.0.1 >nul\r\n");
+        sb.append("goto salin_ulang\r\n");
+
+        File skrip = new File(appDir, "terapkan_update.bat");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(skrip))) {
+            w.write(sb.toString());
+        }
+        System.out.println("Skrip penerapan dibuat: " + skrip.getAbsolutePath());
+        return skrip;
+    }
+
+    /** Menjalankan skrip penerapan secara terpisah, lalu menutup proses ini agar JAR bisa diganti. */
+    private static boolean jalankanSkripPenerapan(File skrip) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(
+                    "cmd", "/c", "start", "", "/min", skrip.getAbsolutePath());
+            pb.directory(new File(System.getProperty("user.dir")));
+            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+            pb.start();
+            System.out.println("Menutup aplikasi untuk menerapkan pembaruan...");
+            if (updateForm != null) {
+                SwingUtilities.invokeLater(() -> updateForm.dispose());
+            }
+            System.exit(0);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Gagal menjalankan skrip penerapan: " + e.getMessage());
+            return false;
         }
     }
 }
