@@ -1391,6 +1391,7 @@ public final class DlgReg extends javax.swing.JDialog {
         BtnWA = new widget.Button();
         BtnBridgingSEP = new widget.Button();
         BtnBridgingSEP1 = new widget.Button();
+        BtnPerintahRanap = new widget.Button();
         jSeparator32 = new javax.swing.JSeparator();
         ChkInput = new widget.CekBox();
         TabRawat = new javax.swing.JTabbedPane();
@@ -6122,7 +6123,7 @@ public final class DlgReg extends javax.swing.JDialog {
         jLabel15.setPreferredSize(new java.awt.Dimension(60, 23));
         panelGlass7.add(jLabel15);
 
-        DTPCari1.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "28-01-2025" }));
+        DTPCari1.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "16-04-2025" }));
         DTPCari1.setDisplayFormat("dd-MM-yyyy");
         DTPCari1.setName("DTPCari1"); // NOI18N
         DTPCari1.setOpaque(false);
@@ -6135,7 +6136,7 @@ public final class DlgReg extends javax.swing.JDialog {
         jLabel17.setPreferredSize(new java.awt.Dimension(24, 23));
         panelGlass7.add(jLabel17);
 
-        DTPCari2.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "28-01-2025" }));
+        DTPCari2.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "16-04-2025" }));
         DTPCari2.setDisplayFormat("dd-MM-yyyy");
         DTPCari2.setName("DTPCari2"); // NOI18N
         DTPCari2.setOpaque(false);
@@ -6283,7 +6284,7 @@ public final class DlgReg extends javax.swing.JDialog {
         FormInput.add(jLabel9);
         jLabel9.setBounds(200, 40, 30, 23);
 
-        DTPReg.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "28-01-2025" }));
+        DTPReg.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "16-04-2025" }));
         DTPReg.setDisplayFormat("dd-MM-yyyy");
         DTPReg.setName("DTPReg"); // NOI18N
         DTPReg.setOpaque(false);
@@ -6873,6 +6874,22 @@ public final class DlgReg extends javax.swing.JDialog {
         FormInput.add(BtnBridgingSEP1);
         BtnBridgingSEP1.setBounds(120, 180, 120, 30);
 
+        BtnPerintahRanap.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png"))); // NOI18N
+        BtnPerintahRanap.setMnemonic('R');
+        BtnPerintahRanap.setText("Perintah Rawat Inap");
+        BtnPerintahRanap.setToolTipText("Alt+R");
+        BtnPerintahRanap.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
+        BtnPerintahRanap.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        BtnPerintahRanap.setName("BtnPerintahRanap"); // NOI18N
+        BtnPerintahRanap.setPreferredSize(new java.awt.Dimension(180, 30));
+        BtnPerintahRanap.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnPerintahRanapActionPerformed(evt);
+            }
+        });
+        FormInput.add(BtnPerintahRanap);
+        BtnPerintahRanap.setBounds(1340, 180, 180, 30);
+
         jSeparator32.setBackground(new java.awt.Color(204, 204, 204));
         jSeparator32.setForeground(new java.awt.Color(204, 204, 204));
         jSeparator32.setOrientation(javax.swing.SwingConstants.VERTICAL);
@@ -7095,11 +7112,7 @@ public final class DlgReg extends javax.swing.JDialog {
 }//GEN-LAST:event_BtnSimpanActionPerformed
 
     private void BtnSimpanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnSimpanKeyPressed
-        if(evt.getKeyCode()==KeyEvent.VK_SPACE){
-            BtnSimpanActionPerformed(null);
-        }else{
-            Valid.pindah(evt,kdpnj,BtnBatal);
-        }
+        Valid.pindah(evt,kdpnj,BtnBatal);
 }//GEN-LAST:event_BtnSimpanKeyPressed
 
     private void BtnBatalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnBatalActionPerformed
@@ -14421,11 +14434,17 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
     }//GEN-LAST:event_MnCetakHKActionPerformed
 
     private void BtnCheckinActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnCheckinActionPerformed
+        String statusSebelumCheckin=Sequel.cariIsi("select status from referensi_mobilejkn_bpjs where no_rawat='"+TNoRw.getText()+"'");
         if(Sequel.mengedittf("referensi_mobilejkn_bpjs","no_rawat=?","status='Checkin',validasi=now()",1,new String[]{
             TNoRw.getText()
         })==true){
             Sequel.meghapus("referensi_mobilejkn_bpjs_batal","nobooking",Booking.getText());
             Sequel.queryu("update reg_periksa set jam_reg=current_time() where no_rawat='"+TNoRw.getText()+"'");
+            if(!statusSebelumCheckin.equals("Checkin")){
+                String nomorAntrianGlobal=Sequel.cariIsi("select ifnull(MAX(CONVERT(nomor,signed)),0)+1 from antripendaftaran_nomor where tanggal=CURDATE()");
+                String noRmCheckin=Sequel.cariIsi("select no_rkm_medis from reg_periksa where no_rawat='"+TNoRw.getText()+"'");
+                Sequel.queryu("insert into antripendaftaran_nomor (nomor,status,jam,loket,tanggal,no_rm) values('"+nomorAntrianGlobal+"','0',current_time(),null,CURDATE(),'"+noRmCheckin+"')");
+            }
         }
         getData();
     }//GEN-LAST:event_BtnCheckinActionPerformed
@@ -14439,12 +14458,13 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
     }//GEN-LAST:event_BtnCheckinKeyPressed
 
     private void PanggilActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_PanggilActionPerformed
-        if(Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' ORDER BY jam ASC LIMIT 1").equals("")){
+        String nomorBerikutnya=Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' AND tanggal=CURDATE() ORDER BY jam ASC LIMIT 1");
+        if(nomorBerikutnya.equals("")){
             JOptionPane.showMessageDialog(null,"Antrian sudah habis mbak, jangan di pencet terus");
         }else{
-            nomor_antrian.setText(Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' ORDER BY jam ASC LIMIT 1"));
-            sisa_antrian.setText(Sequel.cariIsi("SELECT (COUNT(nomor)-1), status from antripendaftaran_nomor WHERE status='0' "));
-            Sequel.mengedit("antripendaftaran_nomor","nomor='"+nomor_antrian.getText()+"'","status='1', loket='"+loket_antrian.getSelectedItem().toString()+"'");
+            nomor_antrian.setText(nomorBerikutnya);
+            sisa_antrian.setText(Sequel.cariIsi("SELECT (COUNT(nomor)-1), status from antripendaftaran_nomor WHERE status='0' AND tanggal=CURDATE() "));
+            Sequel.queryu("update antripendaftaran_nomor set status='1', loket='"+loket_antrian.getSelectedItem().toString()+"' where status='0' and tanggal=CURDATE() order by jam asc limit 1");
         }
     }//GEN-LAST:event_PanggilActionPerformed
 
@@ -14454,7 +14474,9 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
 
     private void UlangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_UlangActionPerformed
         // TODO add your handling code here:
-        Sequel.mengedit("antripendaftaran_nomor","nomor='"+nomor_antrian.getText()+"'","status='1', loket='"+loket_antrian.getSelectedItem().toString()+"'");
+        if(!nomor_antrian.getText().equals("")){
+            Sequel.queryu("update antripendaftaran_nomor set status='1', loket='"+loket_antrian.getSelectedItem().toString()+"' where nomor='"+nomor_antrian.getText()+"' and status='1' and tanggal=CURDATE() order by jam desc limit 1");
+        }
     }//GEN-LAST:event_UlangActionPerformed
 
     private void UlangKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_UlangKeyPressed
@@ -14477,12 +14499,13 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
     }//GEN-LAST:event_btn_riwayatKeyPressed
 
     private void Panggil1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_Panggil1ActionPerformed
-        if(Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' ORDER BY jam ASC LIMIT 1").equals("")){
+        String nomorBerikutnya1=Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' AND tanggal=CURDATE() ORDER BY jam ASC LIMIT 1");
+        if(nomorBerikutnya1.equals("")){
             JOptionPane.showMessageDialog(null,"Antrian sudah habis mbak, jangan di pencet terus");
         }else{
-            nomor_antrian1.setText(Sequel.cariIsi("SELECT nomor from antripendaftaran_nomor WHERE status='0' ORDER BY jam ASC LIMIT 1"));
-            sisa_antrian1.setText(Sequel.cariIsi("SELECT (COUNT(nomor)-1), status from antripendaftaran_nomor WHERE status='0' "));
-            Sequel.mengedit("antripendaftaran_nomor","nomor='"+nomor_antrian1.getText()+"'","status='1', loket='"+loket_antrian1.getSelectedItem().toString()+"'");
+            nomor_antrian1.setText(nomorBerikutnya1);
+            sisa_antrian1.setText(Sequel.cariIsi("SELECT (COUNT(nomor)-1), status from antripendaftaran_nomor WHERE status='0' AND tanggal=CURDATE() "));
+            Sequel.queryu("update antripendaftaran_nomor set status='1', loket='"+loket_antrian1.getSelectedItem().toString()+"' where status='0' and tanggal=CURDATE() order by jam asc limit 1");
         }
     }//GEN-LAST:event_Panggil1ActionPerformed
 
@@ -14492,7 +14515,9 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
 
     private void Ulang1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_Ulang1ActionPerformed
         // TODO add your handling code here:
-        Sequel.mengedit("antripendaftaran_nomor","nomor='"+nomor_antrian1.getText()+"'","status='1', loket='"+loket_antrian1.getSelectedItem().toString()+"'");
+        if(!nomor_antrian1.getText().equals("")){
+            Sequel.queryu("update antripendaftaran_nomor set status='1', loket='"+loket_antrian1.getSelectedItem().toString()+"' where nomor='"+nomor_antrian1.getText()+"' and status='1' and tanggal=CURDATE() order by jam desc limit 1");
+        }
     }//GEN-LAST:event_Ulang1ActionPerformed
 
     private void Ulang1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_Ulang1KeyPressed
@@ -14602,6 +14627,10 @@ private void MnHasilPemeriksaanUSGGynecologiActionPerformed(java.awt.event.Actio
     private void BtnBridgingSEP1KeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnBridgingSEP1KeyPressed
         // TODO add your handling code here:
     }//GEN-LAST:event_BtnBridgingSEP1KeyPressed
+
+    private void BtnPerintahRanapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPerintahRanapActionPerformed
+        ppSuratPRIBtnPrintActionPerformed(evt);
+    }//GEN-LAST:event_BtnPerintahRanapActionPerformed
 
     private void BtnWAActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnWAActionPerformed
          if(TPasien.getText().trim().equals("")&&TPasien.getText().trim().equals("")){
@@ -14833,6 +14862,7 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
     private widget.Button BtnBatal;
     private widget.Button BtnBridgingSEP;
     private widget.Button BtnBridgingSEP1;
+    private widget.Button BtnPerintahRanap;
     private widget.Button BtnCari;
     private widget.Button BtnCheckin;
     private widget.Button BtnCopirawat;
@@ -15253,7 +15283,7 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
                     "reg_periksa.p_jawab,reg_periksa.almt_pj,reg_periksa.hubunganpj,reg_periksa.biaya_reg,reg_periksa.stts_daftar,penjab.png_jawab,pasien.no_tlp,reg_periksa.stts,reg_periksa.status_poli, "+
                     "reg_periksa.kd_poli,reg_periksa.kd_pj,reg_periksa.status_bayar,"
 //                        + "IFNULL(bridging_sep.no_sep, 'SEP Belum Terbit') AS no_sep,"
-                        + "IF(reg_periksa.kd_pj = 'BPJ',bsr.no_sep, IF(sdk.no_rawat IS NULL, 'Belum Sidik Jari', sdk.jam_val), '-') AS jam_sidik_jari,IF(reg_periksa.kd_pj = 'BPJ', IF(bridging_sep.no_sep IS NULL, 'SEP Belum Terbit', bridging_sep.no_sep), '-') AS no_sep "+
+                        + "IF(reg_periksa.kd_pj = 'BPJ', IF(sdk.no_rawat IS NULL, 'Belum Sidik Jari', sdk.jam_val), '-') AS jam_sidik_jari,IF(reg_periksa.kd_pj = 'BPJ', IF(bridging_sep.no_sep IS NULL, 'SEP Belum Terbit', bridging_sep.no_sep), '-') AS no_sep "+
                     "from reg_periksa inner join dokter on reg_periksa.kd_dokter=dokter.kd_dokter inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
                     "inner join poliklinik on reg_periksa.kd_poli=poliklinik.kd_poli inner join penjab on reg_periksa.kd_pj=penjab.kd_pj "+
                     "left join bridging_sep on reg_periksa.no_rawat=bridging_sep.no_rawat "+    
@@ -16004,50 +16034,27 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
             status="Lama";
         }
         
-        if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
+        if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())>0){
+            JOptionPane.showMessageDialog(null,"No.Rawat "+TNoRw.getText()+" sudah terdaftar, silahkan simpan ulang..!!");
+            isNumber();
+            return;
+        }
+        Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
                 new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
                 KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status})==true){
+                TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status});
+        if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())>0){
             ceksukses=true;
         }else{
             isNumber();
-            if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
-                    new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
-                    KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                    TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status})==true){
-                ceksukses=true;            
-            }else{
-                isNumber();
-                if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
-                        new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
-                        KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                        TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status})==true){
-                    ceksukses=true;
-                }else{
-                    isNumber();
-                    if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
-                            new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
-                            KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                            TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status})==true){
-                        ceksukses=true;
-                    }else{
-                        isNumber();
-                        if(Sequel.menyimpantf("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
-                                new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
-                                KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                                TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status})==true){
-                            ceksukses=true;            
-                        }else{
-                            TNoRM.requestFocus();
-                            isNumber();
-                        } 
-                    } 
-                } 
-            }                
+            TNoRM.requestFocus();
+            JOptionPane.showMessageDialog(null,"Maaf, gagal menyimpan data registrasi, silahkan coba simpan ulang..!!");
         } 
         
         if(ceksukses==true){
             UpdateUmur(); 
+            String nomorAntrianGlobal=Sequel.cariIsi("select ifnull(MAX(CONVERT(nomor,signed)),0)+1 from antripendaftaran_nomor where tanggal=CURDATE()");
+            Sequel.queryu("insert into antripendaftaran_nomor (nomor,status,jam,loket,tanggal,no_rm) values('"+nomorAntrianGlobal+"','0',current_time(),null,CURDATE(),'"+TNoRM.getText()+"')");
             if(!AsalRujukan.getText().equals("")){
                 Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(rujuk_masuk.no_rawat,4),signed)),0) from reg_periksa inner join rujuk_masuk on reg_periksa.no_rawat=rujuk_masuk.no_rawat where reg_periksa.tgl_registrasi='"+Valid.SetTgl(DTPReg.getSelectedItem()+"")+"' ","BR/"+dateformat.format(DTPReg.getDate())+"/",4,NoBalasan);
                 
@@ -16065,7 +16072,8 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
                 tabMode.addRow(new Object[] {
                     false,TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
                     KdDokter.getText(),TDokter.getText(),TNoRM.getText(),TPasien.getText(),JK.getText(),umur+" "+sttsumur,TPoli.getText(),nmpnj.getText(),TPngJwb.getText(),TAlmt.getText(),
-                    THbngn.getText(),Valid.SetAngka(Double.parseDouble(TBiaya.getText())),TStatus.getText(),NoTelp.getText(),"Belum",status,kdpoli.getText(),kdpnj.getText(),"Belum Bayar"
+                    THbngn.getText(),Valid.SetAngka(Double.parseDouble(TBiaya.getText())),TStatus.getText(),NoTelp.getText(),"Belum",status,kdpoli.getText(),kdpnj.getText(),"Belum Bayar",
+                    "BPJ".equalsIgnoreCase(kdpnj.getText())?"SEP Belum Terbit":"-","BPJ".equalsIgnoreCase(kdpnj.getText())?"Belum Sidik Jari":"-"
                 });
             } 
             emptTeks();                

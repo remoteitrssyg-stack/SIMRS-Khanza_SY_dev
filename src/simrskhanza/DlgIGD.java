@@ -5194,6 +5194,9 @@ public final class DlgIGD extends javax.swing.JDialog {
             JOptionPane.showMessageDialog(null,"Pasien sedang dalam masa perawatan di kamar inap..!!");
             TNoRM.requestFocus();
         }else{
+            if(cekRegistrasiDalam24Jam()==false){
+                return;
+            }
             ceksukses=false;
             switch (TStatus.getText()) {
                 case "Baru":
@@ -5286,6 +5289,67 @@ public final class DlgIGD extends javax.swing.JDialog {
             
         }
 }//GEN-LAST:event_BtnSimpanActionPerformed
+
+    private boolean cekRegistrasiDalam24Jam(){
+        try{
+            String cek=Sequel.cariIsi("select concat(date_format(concat(reg_periksa.tgl_registrasi,' ',reg_periksa.jam_reg),'%d/%m/%Y %H:%i'),'#',"
+                    + "timestampdiff(MINUTE,concat(reg_periksa.tgl_registrasi,' ',reg_periksa.jam_reg),now()),'#',"
+                    + "ifnull((select poliklinik.nm_poli from poliklinik where poliklinik.kd_poli=reg_periksa.kd_poli),'-'),'#',"
+                    + "ifnull(reg_periksa.kd_pj,''),'#',"
+                    + "ifnull((select penjab.png_jawab from penjab where penjab.kd_pj=reg_periksa.kd_pj),'-')) "
+                    + "from reg_periksa where reg_periksa.no_rkm_medis='"+TNoRM.getText()+"' "
+                    + "order by concat(reg_periksa.tgl_registrasi,' ',reg_periksa.jam_reg) desc limit 1");
+            if(cek.equals("")==false){
+                String[] bagian=cek.split("#");
+                int selisih=Integer.parseInt(bagian[1]);
+                if(selisih>=0 && selisih<1440){
+                    String kdPjLama=bagian[3];
+                    String nmPjLama=bagian[4];
+                    boolean bpjsLama="BPJ".equalsIgnoreCase(kdPjLama)||nmPjLama.toUpperCase(java.util.Locale.ROOT).contains("BPJS");
+                    boolean bpjsBaru="BPJ".equalsIgnoreCase(kdpnj.getText())||nmpnj.getText().toUpperCase(java.util.Locale.ROOT).contains("BPJS");
+                    //Hanya kasus BPJS dobel dalam <24 jam yang dibatasi (SEP BPJS tidak dapat diterbitkan)
+                    if(bpjsLama && bpjsBaru){
+                        Object[] opsi={"Tetap Daftarkan","Batal Daftar"};
+                        int pilih=JOptionPane.showOptionDialog(null,
+                                "PERINGATAN BPJS GANDA (DOBEL) DALAM 24 JAM !!\n\n"
+                                +"Pasien "+TPasien.getText()+" (No.RM : "+TNoRM.getText()+")\n"
+                                +"sudah terdaftar dengan penjamin BPJS kurang dari 24 jam yang lalu,\n"
+                                +"dan pendaftaran sekarang juga menggunakan penjamin BPJS.\n\n"
+                                +"Waktu registrasi terakhir : "+bagian[0]+"\n"
+                                +"Poliklinik / Unit : "+bagian[2]+"\n"
+                                +"Penjamin terakhir : "+nmPjLama+"\n"
+                                +"Selisih waktu : "+(selisih/60)+" jam "+(selisih%60)+" menit yang lalu\n\n"
+                                +"Karena SEP BPJS tidak dapat diterbitkan, penjamin akan otomatis\n"
+                                +"diubah menjadi UMUM.\n\n"
+                                +"Tekan 'Tetap Daftarkan' untuk melanjutkan pendaftaran\n"
+                                +"(penjamin menjadi UMUM), atau 'Batal Daftar' jika ini kesalahan.",
+                                "Konfirmasi BPJS Ganda",
+                                JOptionPane.YES_NO_OPTION,
+                                JOptionPane.WARNING_MESSAGE,
+                                null,opsi,opsi[1]);
+                        if(pilih==JOptionPane.YES_OPTION){
+                            String kdUmum=Sequel.cariIsi("select penjab.kd_pj from penjab where penjab.kd_pj='UMU' limit 1");
+                            if(kdUmum.equals("")){
+                                kdUmum=Sequel.cariIsi("select penjab.kd_pj from penjab where penjab.png_jawab like '%UMUM%' limit 1");
+                            }
+                            if(kdUmum.equals("")){
+                                kdUmum="UMU";
+                            }
+                            kdpnj.setText(kdUmum);
+                            nmpnj.setText(Sequel.cariIsi("select penjab.png_jawab from penjab where penjab.kd_pj='"+kdUmum+"'"));
+                            return true;
+                        }else{
+                            TNoRM.requestFocus();
+                            return false;
+                        }
+                    }
+                }
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi Cek Registrasi 24 Jam : "+e);
+        }
+        return true;
+    }
 
     private void BtnSimpanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnSimpanKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_SPACE){
