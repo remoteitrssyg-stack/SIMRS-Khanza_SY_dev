@@ -2,186 +2,315 @@ package bridging;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import fungsi.akses;
 import fungsi.koneksiDB;
-import fungsi.sekuel;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.security.cert.CertificateException;
-import java.security.cert.X509Certificate;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
+import java.util.Locale;
 import javax.swing.JOptionPane;
-import org.apache.http.conn.scheme.Scheme;
-import org.apache.http.conn.ssl.SSLSocketFactory;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.RestTemplate;
 
-/**
- * @author RS SMC
- */
-public class ApiADAMLABS
-{
-    private final String APIURL = koneksiDB.ADAMLABSAPIURL(),
-                         APIKEY = koneksiDB.ADAMLABSAPIKEY(),
-                         APIKODERS = koneksiDB.ADAMLABSAPIKODERS(),
-                         KECAMATANID = koneksiDB.ADAMLABSKECAMATANID(),
-                         KABUPATENID = koneksiDB.ADAMLABSKABUPATENID(),
-                         PROVINSIID = koneksiDB.ADAMLABSPROVINSIID();
+/** Registrasi order PK ke Adam LIS melalui REST API POST. */
+public class ApiADAMLABS {
+    private static final String REGISTRASI_PATH = "/bridging_sim_rs/registrasi";
     private final Connection koneksi = koneksiDB.condb();
-    private final sekuel Sequel = new sekuel();
-    private final SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
-    private final ObjectMapper obj = new ObjectMapper();
-    
-    private HttpHeaders headers;
-    private HttpEntity requestEntity;
-    private JsonNode response;
-    private String jsonBuilder;
-    private SSLContext sslContext;
-    private SSLSocketFactory sslFactory;
-    private Scheme scheme;
-    private HttpComponentsClientHttpRequestFactory factory;
-    private String url;
-    
-    public void registrasi(String kodeRegistrasi) {
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public synchronized void registrasi(String kodeRegistrasi) {
+        HttpURLConnection http = null;
+        String url = "", request = "", responseBody = "";
+        boolean diterimaLIS = false;
         try {
-            try (PreparedStatement ps = koneksi.prepareStatement(
-                "select permintaan_lab.noorder, permintaan_lab.diagnosa_klinis, pasien.nm_pasien, pasien.no_rkm_medis, pasien.jk, pasien.alamat, pasien.no_tlp, " +
-                "pasien.tgl_lahir, trim(pasien.no_ktp) as no_ktp, if (permintaan_lab.status = 'ralan', ifnull ((select pemeriksaan_ralan.berat from pemeriksaan_ralan " +
-                "where pemeriksaan_ralan.no_rawat = permintaan_lab.no_rawat order by pemeriksaan_ralan.tgl_perawatan desc limit 1), '-'), ifnull ((select pemeriksaan_ranap.berat " +
-                "from pemeriksaan_ranap where pemeriksaan_ranap.no_rawat = permintaan_lab.no_rawat order by pemeriksaan_ranap.tgl_perawatan desc, pemeriksaan_ranap.jam_rawat desc " +
-                "limit 1), '-')) as bb, if (permintaan_lab.informasi_tambahan like '%cito%', 'Cito', 'Reguler') as jenis_registrasi, ifnull (if (permintaan_lab.status = 'ralan', " +
-                "concat(reg_periksa.kd_poli, '|', poliklinik.nm_poli), (select concat(kamar.kd_bangsal, '|', bangsal.nm_bangsal) from kamar_inap join kamar on kamar_inap.kd_kamar = kamar.kd_kamar " +
-                "join bangsal on kamar.kd_bangsal = bangsal.kd_bangsal where kamar_inap.no_rawat = permintaan_lab.no_rawat order by kamar_inap.tgl_masuk desc, kamar_inap.jam_masuk desc limit 1)), " +
-                "'-|-') as asal_unit, ifnull ((select concat(diagnosa_pasien.kd_penyakit, '|', penyakit.nm_penyakit) from diagnosa_pasien join penyakit on diagnosa_pasien.kd_penyakit = penyakit.kd_penyakit " +
-                "where diagnosa_pasien.no_rawat = permintaan_lab.no_rawat and diagnosa_pasien.status = permintaan_lab.status order by diagnosa_pasien.prioritas asc limit 1), '-|-') as icdt, " +
-                "permintaan_lab.dokter_perujuk as kd_dokter_perujuk, dokter_perujuk.nm_dokter as nm_dokter_perujuk, reg_periksa.kd_pj, penjab.png_jawab from permintaan_lab " +
-                "join reg_periksa on permintaan_lab.no_rawat = reg_periksa.no_rawat join pasien on reg_periksa.no_rkm_medis = pasien.no_rkm_medis join poliklinik " +
-                "on reg_periksa.kd_poli = poliklinik.kd_poli join penjab on reg_periksa.kd_pj = penjab.kd_pj join dokter dokter_perujuk " +
-                "on permintaan_lab.dokter_perujuk = dokter_perujuk.kd_dokter where permintaan_lab.noorder = ?"
-            )) {
-                ps.setString(1, kodeRegistrasi);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        jsonBuilder = "{"
-                            + "\"registrasi\": {"
-                            + "\"no_registrasi\": \"" + rs.getString("noorder") + "\","
-                            + "\"diagnosa_awal\": \"-\","
-                            + "\"keterangan_klinis\": \"" + rs.getString("diagnosa_klinis") + "\","
-                            + "\"kode_rs\": \"" + APIKODERS + "\""
-                            + "},"
-                            + "\"pasien\": {"
-                            + "\"nama\": \"" + rs.getString("nm_pasien") + "\","
-                            + "\"no_rm\": \"" + rs.getString("no_rkm_medis") + "\","
-                            + "\"jenis_kelamin\": \"" + rs.getString("jk") + "\","
-                            + "\"alamat\": \"" + rs.getString("alamat") + "\","
-                            + "\"no_telphone\": \"" + rs.getString("no_tlp").trim() + "\","
-                            + "\"tanggal_lahir\": \"" + df.format(rs.getDate("tgl_lahir")) + "\","
-                            + "\"nik\": \"" + rs.getString("no_ktp").trim() + "\","
-                            + "\"ras\": \"-\","
-                            + "\"berat_badan\": \"" + rs.getString("bb").toLowerCase().trim() + "kg\","
-                            + "\"jenis_registrasi\" : \"" + rs.getString("jenis_registrasi") + "\","
-                            + "\"m_provinsi_id\": \"" + PROVINSIID + "\","
-                            + "\"m_kabupaten_id\": \"" + KABUPATENID + "\","
-                            + "\"m_kecamatan_id\": \"" + KECAMATANID + "\""
-                            + "},"
-                            + "\"kode_dokter_pengirim\": \"" + rs.getString("kd_dokter_perujuk") + "\","
-                            + "\"nama_dokter_pengirim\": \"" + rs.getString("nm_dokter_perujuk") + "\","
-                            + "\"kode_unit_asal\": \"" + rs.getString("asal_unit").substring(0, rs.getString("asal_unit").indexOf("|")) + "\","
-                            + "\"nama_unit_asal\": \"" + rs.getString("asal_unit").substring(rs.getString("asal_unit").indexOf("|") + 1) + "\","
-                            + "\"kode_penjamin\": \"" + rs.getString("kd_pj") + "\","
-                            + "\"nama_penjamin\": \"" + rs.getString("png_jawab") + "\","
-                            + "\"kode_icdt\": \"" + rs.getString("icdt").substring(0, rs.getString("icdt").indexOf("|")) + "\","
-                            + "\"nama_icdt\": \"" + rs.getString("icdt").substring(rs.getString("icdt").indexOf("|") + 1) + "\","
-                            + "\"tindakan\": [";
-                        try (PreparedStatement ps2 = koneksi.prepareStatement(
-                            "select permintaan_pemeriksaan_lab.kd_jenis_prw, jns_perawatan_lab.nm_perawatan from permintaan_pemeriksaan_lab " +
-                            "join jns_perawatan_lab on permintaan_pemeriksaan_lab.kd_jenis_prw = jns_perawatan_lab.kd_jenis_prw where permintaan_pemeriksaan_lab.noorder = ?"
-                        )) {
-                            ps2.setString(1, kodeRegistrasi);
-                            try (ResultSet rs2 = ps2.executeQuery()) {
-                                while (rs2.next()) {
-                                    jsonBuilder = jsonBuilder + "{" +
-                                        "\"kode_tindakan\": \"" + rs2.getString("kd_jenis_prw") + "\"," +
-                                        "\"nama_tindakan\": \"" + rs2.getString("nm_perawatan") + "\"" +
-                                    "},";
-                                }
-                                if (jsonBuilder.endsWith("},")) {
-                                    jsonBuilder = jsonBuilder.substring(0, jsonBuilder.length() - 1);
-                                }
-                            }
-                        }
-                        jsonBuilder = jsonBuilder + "]}";
-                    }
+            String noorder = wajib(kodeRegistrasi, "Nomor permintaan lab belum dipilih.");
+            String apiKey = wajib(koneksiDB.ADAMLABSAPIKEY(),
+                    "API key Adam LIS kosong atau gagal didekripsi. Periksa ADAMLABSAPIKEY.");
+            String kodeRS = wajib(koneksiDB.ADAMLABSAPIKODERS(), "Kode RS Adam LIS belum diisi.");
+            url = endpoint(koneksiDB.ADAMLABSAPIURL());
+            ObjectNode payload = siapkanRegistrasi(noorder, kodeRS);
+            request = mapper.writeValueAsString(payload);
+
+            http = (HttpURLConnection) new URL(url).openConnection();
+            http.setRequestMethod("POST");
+            http.setConnectTimeout(10000);
+            http.setReadTimeout(30000);
+            http.setInstanceFollowRedirects(false);
+            http.setDoOutput(true);
+            http.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            http.setRequestProperty("Accept", "application/json");
+            http.setRequestProperty("x-api-key", apiKey);
+            http.setRequestProperty("kode_rs", kodeRS);
+            byte[] data = request.getBytes(StandardCharsets.UTF_8);
+            http.setFixedLengthStreamingMode(data.length);
+            try (OutputStream stream = http.getOutputStream()) {
+                stream.write(data);
+            }
+
+            int statusHTTP = http.getResponseCode();
+            responseBody = bacaRespons(statusHTTP >= 400 ? http.getErrorStream() : http.getInputStream());
+            boolean logTersimpan = catat(noorder, url, request, Integer.toString(statusHTTP), responseBody);
+            JsonNode respons;
+            try {
+                respons = mapper.readTree(responseBody);
+            } catch (Exception ex) {
+                pesan("Adam LIS mengembalikan respons bukan JSON (HTTP " + statusHTTP
+                        + "). Periksa status order di LIS sebelum mengirim ulang.", true);
+                return;
+            }
+            if (statusHTTP < 200 || statusHTTP >= 300) {
+                pesan("Gagal kirim ke Adam LIS (HTTP " + statusHTTP + ").\n" + alasan(respons), true);
+                return;
+            }
+            if (respons == null || !respons.path("success").asBoolean(false)
+                    || (respons.has("status") && !"200".equals(respons.path("status").asText()))) {
+                pesan("Adam LIS menolak order.\n" + alasan(respons), true);
+                return;
+            }
+            diterimaLIS = true;
+            String noLab = isi(respons.path("payload").path("registrasi").path("no_lab").asText());
+            if (noLab.isEmpty()) {
+                pesan("Adam LIS menyatakan berhasil, tetapi nomor lab tidak ada pada respons.\n"
+                        + "Periksa order di LIS sebelum mengirim ulang.", true);
+                return;
+            }
+            String noBalasan = isi(respons.path("payload").path("registrasi").path("no_registrasi").asText());
+            if (!noBalasan.isEmpty() && !noorder.equals(noBalasan)) {
+                pesan("Nomor registrasi pada balasan LIS berbeda dengan nomor order.\n"
+                        + "Periksa order di LIS sebelum mengirim ulang.", true);
+                return;
+            }
+            try (PreparedStatement ps = koneksi.prepareStatement("insert into adamlabs_orderlab values (?,?)")) {
+                ps.setString(1, noorder);
+                ps.setString(2, noLab);
+                if (ps.executeUpdate() != 1) {
+                    throw new SQLException("Nomor lab tidak tersimpan.");
                 }
             }
-            url = APIURL + "/bridging_sim_rs/registrasi";
-            System.out.println("URL : " + url);
-            System.out.println("JSON : " + jsonBuilder);
-            headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.add("x-api-key", APIKEY);
-            requestEntity = new HttpEntity(jsonBuilder, headers);
-            ResponseEntity<String> responseEntity = http().exchange(url, HttpMethod.POST, requestEntity, String.class);
-            System.out.println("Response : " + responseEntity.getBody());
-            System.out.println("Response : " + responseEntity.getStatusCode());
-            response = obj.readTree(responseEntity.getBody());
-            Sequel.menyimpanSmc(
-                "adamlabs_request_response",
-                "noorder, url, method, request, code, response, pengirim",
-                kodeRegistrasi, url, "POST", jsonBuilder, String.valueOf(responseEntity.getStatusCode()), responseEntity.getBody(), akses.getkode()
-            );
-            if (response.path("status").asText().equals("200")) {
-                Sequel.menyimpanSmc("adamlabs_orderlab", null, kodeRegistrasi, response.path("payload").path("registrasi").path("no_lab").asText());
-                JOptionPane.showMessageDialog(null, "Order lab berhasil dikirim ke LIS ADAMLABS...!!!");
+            pesan("Order lab berhasil dikirim ke Adam LIS.\nNo. order: " + noorder + "\nNo. lab: " + noLab
+                    + (logTersimpan ? "" : "\nCatatan: log request/response gagal disimpan."), !logTersimpan);
+        } catch (IllegalArgumentException ex) {
+            pesan(ex.getMessage(), true);
+        } catch (SocketTimeoutException ex) {
+            catat(kodeRegistrasi, url, request, "TIMEOUT", "Waktu koneksi/baca respons habis.");
+            pesan("Koneksi Adam LIS melewati batas waktu.\n"
+                    + "Status penerimaan belum dapat dipastikan. Periksa order di LIS sebelum mengirim ulang.", true);
+        } catch (Exception ex) {
+            // Jangan menampilkan API key maupun data pasien dalam console.
+            System.out.println("[ADAM LIS] " + ex.getClass().getSimpleName());
+            if (diterimaLIS) {
+                pesan("Order sudah diterima Adam LIS, tetapi nomor lab gagal dicatat di SIMRS.\n"
+                        + "Periksa tabel adamlabs_orderlab dan rekonsiliasi order; jangan langsung kirim ulang.", true);
             } else {
-                JOptionPane.showMessageDialog(null, "Gagal kirim! Alasan: " + response.path("message").asText());
+                catat(kodeRegistrasi, url, request, "ERROR", ex.getClass().getSimpleName());
+                pesan("Pengiriman Adam LIS belum berhasil dikonfirmasi (" + ex.getClass().getSimpleName()
+                        + ").\nPeriksa koneksi, konfigurasi, dan status order di LIS sebelum mengirim ulang.", true);
             }
-        } catch (HttpClientErrorException | HttpServerErrorException e) {
-            System.out.println(e.getResponseBodyAsString());
-            if (e.getResponseBodyAsString().contains("<title>Error</title>")) {
-                JOptionPane.showMessageDialog(null, "Terjadi kesalahan pada saat memproses order lab..!!");
-            }
-        } catch (Exception e) {
-            System.out.println("Notif : " + e);
-            if (e.getMessage().contains("HostException")) {
-                System.out.println("Sambungan ke server ADAMLABS terputus!");
+        } finally {
+            if (http != null) {
+                http.disconnect();
             }
         }
     }
-    
-    private RestTemplate http() throws NoSuchAlgorithmException, KeyManagementException {
-        sslContext = SSLContext.getInstance("SSL");
-        
-        TrustManager[] trustManagers = {
-            new X509TrustManager() {
-                @Override
-                public X509Certificate[] getAcceptedIssuers() {return null;}
-                @Override
-                public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {}
-                @Override
-                public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {}
+
+    private ObjectNode siapkanRegistrasi(String noorder, String kodeRS) throws Exception {
+        String sql = "select pl.noorder,pl.no_rawat,pl.diagnosa_klinis,pl.informasi_tambahan,"
+                + "p.nm_pasien,p.no_rkm_medis,p.jk,p.alamat,p.no_tlp,p.tgl_lahir,p.no_ktp,"
+                + "prop.nm_prop,kab.nm_kab,kec.nm_kec,"
+                + "case when pl.status='ralan' then (select pr.berat from pemeriksaan_ralan pr where pr.no_rawat=pl.no_rawat "
+                + "order by pr.tgl_perawatan desc,pr.jam_rawat desc limit 1) else "
+                + "(select pi.berat from pemeriksaan_ranap pi where pi.no_rawat=pl.no_rawat "
+                + "order by pi.tgl_perawatan desc,pi.jam_rawat desc limit 1) end as bb,"
+                + "case when pl.status='ralan' then concat(rp.kd_poli,'|',poli.nm_poli) else "
+                + "(select concat(k.kd_bangsal,'|',b.nm_bangsal) from kamar_inap ki "
+                + "join kamar k on ki.kd_kamar=k.kd_kamar join bangsal b on k.kd_bangsal=b.kd_bangsal "
+                + "where ki.no_rawat=pl.no_rawat order by ki.tgl_masuk desc,ki.jam_masuk desc limit 1) end as asal_unit,"
+                + "(select concat(dp.kd_penyakit,'|',py.nm_penyakit) from diagnosa_pasien dp "
+                + "join penyakit py on dp.kd_penyakit=py.kd_penyakit where dp.no_rawat=pl.no_rawat "
+                + "and dp.status=pl.status order by dp.prioritas asc limit 1) as icdt,"
+                + "pl.dokter_perujuk as kd_dokter_perujuk,d.nm_dokter as nm_dokter_perujuk,rp.kd_pj,pj.png_jawab "
+                + "from permintaan_lab pl join reg_periksa rp on pl.no_rawat=rp.no_rawat "
+                + "join pasien p on rp.no_rkm_medis=p.no_rkm_medis "
+                + "left join poliklinik poli on rp.kd_poli=poli.kd_poli "
+                + "left join penjab pj on rp.kd_pj=pj.kd_pj "
+                + "left join dokter d on pl.dokter_perujuk=d.kd_dokter "
+                + "left join propinsi prop on p.kd_prop=prop.kd_prop "
+                + "left join kabupaten kab on p.kd_kab=kab.kd_kab "
+                + "left join kecamatan kec on p.kd_kec=kec.kd_kec where pl.noorder=?";
+        ObjectNode root = mapper.createObjectNode();
+        try (PreparedStatement ps = koneksi.prepareStatement(sql)) {
+            ps.setString(1, noorder);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new IllegalArgumentException("Permintaan lab tidak ditemukan: " + noorder);
+                }
+                ObjectNode registrasi = root.putObject("registrasi");
+                registrasi.put("no_registrasi", noorder);
+                registrasi.put("diagnosa_awal", teks(rs.getString("diagnosa_klinis")));
+                registrasi.put("keterangan_klinis", teks(rs.getString("informasi_tambahan")));
+                registrasi.put("kode_rs", kodeRS);
+                ObjectNode pasien = root.putObject("pasien");
+                pasien.put("nama", wajib(rs.getString("nm_pasien"), "Nama pasien kosong."));
+                pasien.put("no_rm", wajib(rs.getString("no_rkm_medis"), "Nomor rekam medis kosong."));
+                String jk = isi(rs.getString("jk")).toUpperCase(Locale.ROOT);
+                if (!"L".equals(jk) && !"P".equals(jk)) {
+                    throw new IllegalArgumentException("Jenis kelamin pasien harus L atau P.");
+                }
+                pasien.put("jenis_kelamin", jk);
+                pasien.put("alamat", teks(rs.getString("alamat")));
+                pasien.put("no_telphone", teks(rs.getString("no_tlp")));
+                java.sql.Date tanggalLahir = rs.getDate("tgl_lahir");
+                if (tanggalLahir == null) {
+                    throw new IllegalArgumentException("Tanggal lahir pasien belum valid.");
+                }
+                pasien.put("tanggal_lahir", new SimpleDateFormat("yyyy-MM-dd").format(tanggalLahir));
+                pasien.put("nik", teks(rs.getString("no_ktp")));
+                pasien.put("ras", "-");
+                pasien.put("berat_badan", berat(rs.getString("bb")));
+                pasien.put("jenis_registrasi", isi(rs.getString("informasi_tambahan"))
+                        .toLowerCase(Locale.ROOT).contains("cito") ? "cito" : "reguler");
+                pasien.put("m_provinsi_id", teks(rs.getString("nm_prop")));
+                pasien.put("m_kabupaten_id", teks(rs.getString("nm_kab")));
+                pasien.put("m_kecamatan_id", teks(rs.getString("nm_kec")));
+                root.put("kode_dokter_pengirim", wajib(rs.getString("kd_dokter_perujuk"), "Kode dokter pengirim kosong."));
+                root.put("nama_dokter_pengirim", wajib(rs.getString("nm_dokter_perujuk"), "Nama dokter pengirim kosong."));
+                root.put("kode_unit_asal", bagian(rs.getString("asal_unit"), false));
+                root.put("nama_unit_asal", bagian(rs.getString("asal_unit"), true));
+                root.put("kode_penjamin", teks(rs.getString("kd_pj")));
+                root.put("nama_penjamin", teks(rs.getString("png_jawab")));
+                root.put("kode_icdt", bagian(rs.getString("icdt"), false));
+                root.put("nama_icdt", bagian(rs.getString("icdt"), true));
             }
-        };
-        sslContext.init(null, trustManagers, new SecureRandom());
-        sslFactory = new SSLSocketFactory(sslContext, SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER);
-        scheme = new Scheme("https", 443, sslFactory);
-        factory = new HttpComponentsClientHttpRequestFactory();
-        factory.getHttpClient().getConnectionManager().getSchemeRegistry().register(scheme);
-        
-        return new RestTemplate(factory);
+        }
+        ArrayNode tindakan = root.putArray("tindakan");
+        try (PreparedStatement ps = koneksi.prepareStatement(
+                "select ppl.kd_jenis_prw,jpl.nm_perawatan from permintaan_pemeriksaan_lab ppl "
+                + "join jns_perawatan_lab jpl on ppl.kd_jenis_prw=jpl.kd_jenis_prw "
+                + "where ppl.noorder=? order by ppl.kd_jenis_prw")) {
+            ps.setString(1, noorder);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ObjectNode item = tindakan.addObject();
+                    item.put("kode_tindakan", wajib(rs.getString("kd_jenis_prw"), "Kode tindakan lab kosong."));
+                    item.put("nama_tindakan", wajib(rs.getString("nm_perawatan"), "Nama tindakan lab kosong."));
+                }
+            }
+        }
+        if (tindakan.size() == 0) {
+            throw new IllegalArgumentException("Permintaan belum memiliki tindakan pemeriksaan lab.");
+        }
+        return root;
+    }
+
+    static String endpoint(String apiURL) throws Exception {
+        String dasar = wajib(apiURL, "Alamat API Adam LIS belum diisi.");
+        while (dasar.endsWith("/")) {
+            dasar = dasar.substring(0, dasar.length() - 1);
+        }
+        String lengkap = dasar.endsWith(REGISTRASI_PATH) ? dasar : dasar + REGISTRASI_PATH;
+        URL url = new URL(lengkap);
+        if ((!"http".equals(url.getProtocol()) && !"https".equals(url.getProtocol()))
+                || url.getHost().isEmpty() || url.getUserInfo() != null || url.getQuery() != null || url.getRef() != null) {
+            throw new IllegalArgumentException("Alamat API Adam LIS tidak valid.");
+        }
+        return lengkap;
+    }
+
+    static String isi(String nilai) {
+        return nilai == null ? "" : nilai.trim();
+    }
+
+    static String teks(String nilai) {
+        return isi(nilai).isEmpty() ? "-" : isi(nilai);
+    }
+
+    static String wajib(String nilai, String pesan) {
+        if (isi(nilai).isEmpty() || "-".equals(isi(nilai))) {
+            throw new IllegalArgumentException(pesan);
+        }
+        return isi(nilai);
+    }
+
+    static String berat(String nilai) {
+        String angka = isi(nilai).toLowerCase(Locale.ROOT).replaceAll("\\s*kg$", "").trim().replace(',', '.');
+        if (!angka.matches("[0-9]+(?:\\.[0-9]+)?") || Double.parseDouble(angka) <= 0) {
+            return "-";
+        }
+        return angka + "kg";
+    }
+
+    static String bagian(String gabungan, boolean nama) {
+        String nilai = isi(gabungan);
+        int pisah = nilai.indexOf('|');
+        return pisah < 0 ? "-" : teks(nama ? nilai.substring(pisah + 1) : nilai.substring(0, pisah));
+    }
+
+    static String alasan(JsonNode respons) {
+        if (respons == null) {
+            return "Respons kosong.";
+        }
+        JsonNode message = respons.path("message");
+        if (message.isTextual()) {
+            return teks(message.asText());
+        }
+        if (message.isArray()) {
+            StringBuilder pesan = new StringBuilder();
+            for (JsonNode item : message) {
+                if (pesan.length() > 0) {
+                    pesan.append('\n');
+                }
+                pesan.append(item.has("msg") ? item.path("msg").asText() : item.toString());
+            }
+            return pesan.length() == 0 ? "LIS tidak memberikan rincian kesalahan." : pesan.toString();
+        }
+        return message.isMissingNode() || message.isNull() ? "LIS tidak memberikan rincian kesalahan." : message.toString();
+    }
+
+    private String bacaRespons(InputStream input) throws Exception {
+        if (input == null) {
+            return "";
+        }
+        try (InputStream stream = input; ByteArrayOutputStream hasil = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int jumlah;
+            while ((jumlah = stream.read(buffer)) != -1) {
+                hasil.write(buffer, 0, jumlah);
+            }
+            return new String(hasil.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private boolean catat(String noorder, String url, String request, String kode, String response) {
+        if (isi(noorder).isEmpty() || isi(request).isEmpty() || koneksi == null) {
+            return false;
+        }
+        try (PreparedStatement ps = koneksi.prepareStatement(
+                "insert into adamlabs_request_response (noorder,url,method,request,code,response,pengirim) values (?,?,?,?,?,?,?)")) {
+            ps.setString(1, noorder);
+            ps.setString(2, url);
+            ps.setString(3, "POST");
+            ps.setString(4, request);
+            ps.setString(5, kode);
+            ps.setString(6, response);
+            ps.setString(7, akses.getkode());
+            return ps.executeUpdate() == 1;
+        } catch (Exception ex) {
+            System.out.println("[ADAM LIS] Gagal mencatat log: " + ex.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    protected void pesan(String isi, boolean peringatan) {
+        JOptionPane.showMessageDialog(null, isi, "Adam LIS",
+                peringatan ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 }

@@ -4112,7 +4112,7 @@ private void tbLabRalanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:even
         } else if (TabPilihRawat.getSelectedIndex() == 1) {
             if (TabRawatInap.getSelectedIndex() == 0) {
                 if (tbLabRanap.getSelectedRow() != -1) {
-                    if (tbLabRanap.getValueAt(tbLabRanap.getSelectedRow(), 0) != null || !tbLabRanap.getValueAt(tbLabRanap.getSelectedRow(), 0).toString().isBlank()) {
+                    if (tbLabRanap.getValueAt(tbLabRanap.getSelectedRow(), 0) != null && !tbLabRanap.getValueAt(tbLabRanap.getSelectedRow(), 0).toString().isBlank()) {
                         apiAdamlabs.registrasi(tbLabRanap.getValueAt(tbLabRanap.getSelectedRow(), 0).toString());
                     }
                 }
@@ -5040,3 +5040,4 @@ private void tbLabRalanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:even
     }
     
 }
+
