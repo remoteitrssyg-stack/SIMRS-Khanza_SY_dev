@@ -4828,6 +4828,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                         kdsatuanpolri.getText(),kdjabatanpolri.getText()
                     });
                 }
+                fungsi.PreloadPasien.tambah(TNo.getText());
                 if(ChkRM.isSelected()==true){
                     Sequel.queryu2("delete from set_no_rkm_medis");
                     Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
@@ -4859,6 +4860,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                             kdsatuanpolri.getText(),kdjabatanpolri.getText()
                         });
                     }
+                    fungsi.PreloadPasien.tambah(TNo.getText());
                     if(ChkRM.isSelected()==true){
                         Sequel.queryu2("delete from set_no_rkm_medis");
                         Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
@@ -4890,6 +4892,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                 kdsatuanpolri.getText(),kdjabatanpolri.getText()
                             });
                         }
+                        fungsi.PreloadPasien.tambah(TNo.getText());
                         if(ChkRM.isSelected()==true){
                             Sequel.queryu2("delete from set_no_rkm_medis");
                             Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
@@ -4921,6 +4924,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                     kdsatuanpolri.getText(),kdjabatanpolri.getText()
                                 });
                             }
+                            fungsi.PreloadPasien.tambah(TNo.getText());
                             if(ChkRM.isSelected()==true){
                                 Sequel.queryu2("delete from set_no_rkm_medis");
                                 Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
@@ -4952,6 +4956,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                         kdsatuanpolri.getText(),kdjabatanpolri.getText()
                                     });
                                 }
+                                fungsi.PreloadPasien.tambah(TNo.getText());
                                 if(ChkRM.isSelected()==true){
                                     Sequel.queryu2("delete from set_no_rkm_medis");
                                     Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
@@ -4998,6 +5003,7 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             for(z=0;z<tbPasien.getRowCount();z++){ 
                  if(tbPasien.getValueAt(z,0).toString().equals("true")){
                      if(Sequel.meghapustf("pasien","no_rkm_medis",tbPasien.getValueAt(z,1).toString())==true){
+                        fungsi.PreloadPasien.hapus(tbPasien.getValueAt(z,1).toString());
                         tabMode.removeRow(z);
                         z--;
                      }
@@ -5009,6 +5015,7 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             for(z=0;z<tbPasien2.getRowCount();z++){ 
                  if(tbPasien2.getValueAt(z,0).toString().equals("true")){
                      if(Sequel.meghapustf("pasien","no_rkm_medis",tbPasien2.getValueAt(z,1).toString())==true){
+                         fungsi.PreloadPasien.hapus(tbPasien2.getValueAt(z,1).toString());
                          tabMode2.removeRow(z);
                          z--;
                      }
@@ -5020,6 +5027,7 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             for(z=0;z<tbPasien3.getRowCount();z++){ 
                  if(tbPasien3.getValueAt(z,0).toString().equals("true")){
                      if(Sequel.meghapustf("pasien","no_rkm_medis",tbPasien3.getValueAt(z,1).toString())==true){
+                         fungsi.PreloadPasien.hapus(tbPasien3.getValueAt(z,1).toString());
                          tabMode3.removeRow(z);
                          z--;
                      }
@@ -5235,6 +5243,7 @@ private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                 tbPasien.setValueAt(PropinsiPj.getText(),tbPasien.getSelectedRow(), 44);
             }
 
+            fungsi.PreloadPasien.perbarui(Kd2.getText(), TNo.getText());
             emptTeks();
             TabRawat.setSelectedIndex(1);
         }
@@ -8983,7 +8992,38 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
     private widget.Table tbPasien3;
     // End of variables declaration//GEN-END:variables
     
+    /**
+     * Mengisi tabel Pasien dari cache memori (pramuat) tanpa query ke database.
+     * Dipakai saat RAM PC cukup sehingga pencarian terasa instan.
+     */
+    private void tampilDariMemori() {
+        Valid.tabelKosong(tabMode);
+        int limit;
+        if(cmbHlm.getSelectedItem().toString().equals("Semua")){
+            limit=Integer.MAX_VALUE;
+        }else{
+            limit=Integer.parseInt(cmbHlm.getSelectedItem().toString());
+        }
+        java.util.List<Object[]> hasil=fungsi.PreloadPasien.cari(Carialamat.getText(),TCari.getText(),limit);
+        for(Object[] baris:hasil){
+            tabMode.addRow(baris.clone());
+        }
+        LCount.setText(""+tabMode.getRowCount());
+    }
+    
     private void tampil() {    
+        // Bila pramuat seluruh data pasien ke memori aktif (RAM PC cukup), pencarian
+        // dilakukan langsung di memori sehingga tidak perlu query berat ke database
+        // tiap kali pengguna mengetik. Bila cache belum siap, siapkan di latar layar
+        // lalu tetap gunakan query database untuk kali ini.
+        if(fungsi.PreloadPasien.aktif()){
+            if(fungsi.PreloadPasien.isSiap()){
+                tampilDariMemori();
+                return;
+            }else{
+                fungsi.PreloadPasien.muatDiBelakangLayar();
+            }
+        }
         Valid.tabelKosong(tabMode);
         try{
             if(cmbHlm.getSelectedItem().toString().equals("Semua")){

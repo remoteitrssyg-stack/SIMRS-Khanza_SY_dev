@@ -3156,6 +3156,16 @@ public class frmUtama extends javax.swing.JFrame {
         laporStartup(97, "Memuat layar laboratorium...");
         try { periksaLab(); } catch (Throwable t) { System.out.println("[PRA-MUAT] periksaLab gagal: " + t); }
         laporStartup(98, "Menyelesaikan pemuatan modul...");
+        try {
+            // Pramuat seluruh data pasien ke memori hanya bila RAM fisik PC cukup
+            // (kurang lebih 8 GB); pada PC 4 GB dilewati. Dijalankan pada tahap loading
+            // ini supaya keterangannya tampil di layar loading, bukan di terminal.
+            if (fungsi.PreloadPasien.aktif()) {
+                laporStartup(99, "Memuat data pasien ke memori...");
+                fungsi.PreloadPasien.muat();
+                laporStartup(99, fungsi.PreloadPasien.getBaris().size() + " pasien siap di memori.");
+            }
+        } catch (Throwable t) { System.out.println("[PRA-MUAT] preload pasien gagal: " + t); }
     }
 
     private frmUtama() {
