@@ -24,16 +24,19 @@ public class WarnaTableReg extends DefaultTableCellRenderer {
             component.setBackground(new Color(255,255,255));
         }  
         
-        if ((column == 1)){
-            if(table.getValueAt(row,12).toString().equals("BPJS Kesehatan")){
-            if(table.getValueAt(row,25).toString().equals("Belum Sidik Jari")){
-                component.setBackground(new Color(210,255,139));                
-            }else{
-                if(table.getValueAt(row,24).toString().equals("SEP Belum Terbit")){
-                component.setBackground(new Color(219, 165, 7));    
-                 }
+        if ((column == 1) && (table.getColumnCount() > 25)){
+            Object jenisBayar = table.getValueAt(row,12);
+            if((jenisBayar != null) && jenisBayar.toString().equals("BPJS Kesehatan")){
+                Object finger = table.getValueAt(row,25);
+                if((finger != null) && finger.toString().equals("Belum Sidik Jari")){
+                    component.setBackground(new Color(210,255,139));
+                }else{
+                    Object noSep = table.getValueAt(row,24);
+                    if((noSep != null) && noSep.toString().equals("SEP Belum Terbit")){
+                        component.setBackground(new Color(219, 165, 7));
+                    }
+                }
             }
-            } 
         }   
         return component;
     }    
