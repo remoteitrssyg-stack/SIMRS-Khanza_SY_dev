@@ -3132,29 +3132,31 @@ public class frmUtama extends javax.swing.JFrame {
     }
 
     // Eager: seluruh dialog berat dibuat penuh lebih dulu di layar splash
-    // (dipanggil dari thread latar saat splash masih tampil), sehingga saat
-    // aplikasi terbuka seluruh modul sudah siap dipakai. Progres tiap modul
-    // dilaporkan ke splash beserta keterangan apa yang sedang dibangun.
-    // Panggil dari thread latar (bukan EDT) karena metode ini berjalan sinkron.
+    // (dijalankan saat splash masih tampil), sehingga saat aplikasi terbuka
+    // seluruh modul sudah siap dipakai. Progres tiap modul dilaporkan ke splash
+    // beserta keterangan apa yang sedang dibangun.
+    // Komponen Swing wajib dibangun di EDT, jadi tiap dialog dibungkus
+    // muatDialogDiEdt walaupun metode ini dipanggil dari thread latar. Selama EDT
+    // sibuk membangun modul, animasi splash ikut berhenti lalu lanjut saat EDT lega.
     public void praMuatDialogBerat() {
         laporStartup(74, "Memuat layar kasir rawat jalan...");
-        try { kasirralan(); } catch (Throwable t) { System.out.println("[PRA-MUAT] kasirralan gagal: " + t); }
+        muatDialogDiEdt("kasirralan", this::kasirralan);
         laporStartup(78, "Memuat formulir registrasi pasien...");
-        try { reg(); } catch (Throwable t) { System.out.println("[PRA-MUAT] reg gagal: " + t); }
+        muatDialogDiEdt("reg", this::reg);
         laporStartup(81, "Memuat layar klaim INACBG...");
-        try { inacbgklaim(); } catch (Throwable t) { System.out.println("[PRA-MUAT] inacbgklaim gagal: " + t); }
+        muatDialogDiEdt("inacbgklaim", this::inacbgklaim);
         laporStartup(84, "Memuat pencarian coder NIK...");
-        try { cariNIK(); } catch (Throwable t) { System.out.println("[PRA-MUAT] cariNIK gagal: " + t); }
+        muatDialogDiEdt("cariNIK", this::cariNIK);
         laporStartup(87, "Memuat layar IGD...");
-        try { igd(); } catch (Throwable t) { System.out.println("[PRA-MUAT] igd gagal: " + t); }
+        muatDialogDiEdt("igd", this::igd);
         laporStartup(90, "Memuat layar IGD Manajemen...");
-        try { igd2(); } catch (Throwable t) { System.out.println("[PRA-MUAT] igd2 gagal: " + t); }
+        muatDialogDiEdt("igd2", this::igd2);
         laporStartup(93, "Memuat riwayat perawatan pasien...");
-        try { resume(); } catch (Throwable t) { System.out.println("[PRA-MUAT] resume gagal: " + t); }
+        muatDialogDiEdt("resume", this::resume);
         laporStartup(95, "Memuat layar rawat jalan...");
-        try { rawatJalan(); } catch (Throwable t) { System.out.println("[PRA-MUAT] rawatJalan gagal: " + t); }
+        muatDialogDiEdt("rawatJalan", this::rawatJalan);
         laporStartup(97, "Memuat layar laboratorium...");
-        try { periksaLab(); } catch (Throwable t) { System.out.println("[PRA-MUAT] periksaLab gagal: " + t); }
+        muatDialogDiEdt("periksaLab", this::periksaLab);
         laporStartup(98, "Menyelesaikan pemuatan modul...");
         try {
             // Pramuat seluruh data pasien ke memori hanya bila RAM fisik PC cukup
@@ -3166,6 +3168,22 @@ public class frmUtama extends javax.swing.JFrame {
                 laporStartup(99, fungsi.PreloadPasien.getBaris().size() + " pasien siap di memori.");
             }
         } catch (Throwable t) { System.out.println("[PRA-MUAT] preload pasien gagal: " + t); }
+    }
+
+    // Membangun komponen Swing harus di EDT. Karena preload berjalan dari thread
+    // latar, pembangunan dialog dialihkan ke EDT via invokeAndWait; ini mencegah
+    // JTable/RowSorter disentuh bersamaan dengan EDT yang sedang menghitung layout
+    // header (penyebab NullPointerException getRowSorter()).
+    private void muatDialogDiEdt(String nama, Runnable pembangun) {
+        try {
+            if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+                pembangun.run();
+            } else {
+                javax.swing.SwingUtilities.invokeAndWait(pembangun);
+            }
+        } catch (Throwable t) {
+            System.out.println("[PRA-MUAT] " + nama + " gagal: " + t);
+        }
     }
 
     private frmUtama() {

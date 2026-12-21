@@ -512,8 +512,11 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                             })==false){
                                 autoNomor();
                             }else{
-                                Sequel.queryu2("delete from set_no_rkm_medis");
-                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()}); 
+                                if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});
+                                }else{
+                                    Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{TNo.getText()});
+                                }
                                 Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(booking_mcu_perusahaan.no_mcu,4),signed)),0)+1 from booking_mcu_perusahaan where booking_mcu_perusahaan.tanggal_mcu='"+tbDokter.getValueAt(i,17).toString()+"'","MCU",4,TNoBooking);
                                 if(Sequel.menyimpantf2("booking_mcu_perusahaan","current_date(),current_time(),?,?,?,'Terdaftar',?","No.Booking",4,new String[]{
                                     TNo.getText(),tbDokter.getValueAt(i,17).toString(),TNoBooking.getText(),KodePerusahaan
@@ -527,8 +530,11 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                                 }
                             }
                         }else{
-                            Sequel.queryu2("delete from set_no_rkm_medis");
-                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()}); 
+                            if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});
+                            }else{
+                                Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{TNo.getText()});
+                            }
                             Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(booking_mcu_perusahaan.no_mcu,4),signed)),0)+1 from booking_mcu_perusahaan where booking_mcu_perusahaan.tanggal_mcu='"+tbDokter.getValueAt(i,17).toString()+"'","MCU",4,TNoBooking);
                             if(Sequel.menyimpantf2("booking_mcu_perusahaan","current_date(),current_time(),?,?,?,'Terdaftar',?","No.Booking",4,new String[]{
                                 TNo.getText(),tbDokter.getValueAt(i,17).toString(),TNoBooking.getText(),KodePerusahaan
@@ -542,8 +548,11 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                             }
                         }
                     }else{
-                        Sequel.queryu2("delete from set_no_rkm_medis");
-                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()}); 
+                        if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});
+                        }else{
+                            Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{TNo.getText()});
+                        }
                         Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(booking_mcu_perusahaan.no_mcu,4),signed)),0)+1 from booking_mcu_perusahaan where booking_mcu_perusahaan.tanggal_mcu='"+tbDokter.getValueAt(i,17).toString()+"'","MCU",4,TNoBooking);
                         if(Sequel.menyimpantf2("booking_mcu_perusahaan","current_date(),current_time(),?,?,?,'Terdaftar',?","No.Booking",4,new String[]{
                             TNo.getText(),tbDokter.getValueAt(i,17).toString(),TNoBooking.getText(),KodePerusahaan
@@ -557,8 +566,11 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                         }
                     }
                 }else{
-                    Sequel.queryu2("delete from set_no_rkm_medis");
-                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()}); 
+                    if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});
+                    }else{
+                        Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{TNo.getText()});
+                    }
                     Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(booking_mcu_perusahaan.no_mcu,4),signed)),0)+1 from booking_mcu_perusahaan where booking_mcu_perusahaan.tanggal_mcu='"+tbDokter.getValueAt(i,17).toString()+"'","MCU",4,TNoBooking);
                     if(Sequel.menyimpantf2("booking_mcu_perusahaan","current_date(),current_time(),?,?,?,'Terdaftar',?","No.Booking",4,new String[]{
                         TNo.getText(),tbDokter.getValueAt(i,17).toString(),TNoBooking.getText(),KodePerusahaan
@@ -823,6 +835,52 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
                 TNo.setText(NoRm.getText());
             }            
         }
+        lompatiNoRmTerpakai();
+    }
+    
+    private void lompatiNoRmTerpakai(){
+        long nilai=nilaiSeq(NoRm.getText());
+        if(nilai<0){ return; }
+        int jaga=0;
+        while(Sequel.cariInteger("select count(*) from pasien where no_rkm_medis='"+TNo.getText()+"'")>0 && jaga<1000){
+            nilai++;
+            NoRm.setText(bentukNoRm(nilai));
+            TNo.setText(susunTNo(NoRm.getText()));
+            jaga++;
+        }
+    }
+
+    private String susunTNo(String noRm){
+        if(posisitahun.equals("Depan")){
+            return awalantahun+awalanbulan+noRm;
+        }else{
+            if(!(awalanbulan+awalantahun).equals("")){
+                return noRm+"-"+awalanbulan+awalantahun;
+            }else{
+                return noRm;
+            }
+        }
+    }
+
+    private String bentukNoRm(long nilai){
+        String s=String.format("%06d",nilai);
+        if(s.length()!=6){ return s; }
+        switch (pengurutan) {
+            case "Middle": return s.substring(2,4)+s.substring(0,2)+s.substring(4,6);
+            case "Terminal": return s.substring(4,6)+s.substring(2,4)+s.substring(0,2);
+            default: return s;
+        }
+    }
+
+    private long nilaiSeq(String noRm){
+        if(noRm==null || noRm.length()!=6){ return -1; }
+        try{
+            switch (pengurutan) {
+                case "Middle": return Long.parseLong(noRm.substring(2,4)+noRm.substring(0,2)+noRm.substring(4,6));
+                case "Terminal": return Long.parseLong(noRm.substring(4,6)+noRm.substring(2,4)+noRm.substring(0,2));
+                default: return Long.parseLong(noRm);
+            }
+        }catch(NumberFormatException e){ return -1; }
     }
     
     public Button getSimpan(){

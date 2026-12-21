@@ -508,10 +508,7 @@ public class DlgPasien extends javax.swing.JDialog {
             });
         } 
         
-        pengurutan=Sequel.cariIsi("select urutan from set_urut_no_rkm_medis");
-        tahun=Sequel.cariIsi("select tahun from set_urut_no_rkm_medis");
-        bulan=Sequel.cariIsi("select bulan from set_urut_no_rkm_medis");
-        posisitahun=Sequel.cariIsi("select posisi_tahun_bulan from set_urut_no_rkm_medis");
+        muatPengaturanUrutanRM();
         
         penjab.addWindowListener(new WindowListener() {
             @Override
@@ -4804,6 +4801,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                 }
             }        
 
+            autoNomor();
+
             if(Sequel.menyimpantf2("pasien","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rekam Medis Pasien",36,new String[]{
                     TNo.getText(),TNm.getText(),TKtp.getText(),CmbJk.getSelectedItem().toString().substring(0,1),TTmp.getText(),
                     Valid.SetTgl(DTPLahir.getSelectedItem()+""),NmIbu.getText(),
@@ -4830,145 +4829,16 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                 }
                 fungsi.PreloadPasien.tambah(TNo.getText());
                 if(ChkRM.isSelected()==true){
-                    Sequel.queryu2("delete from set_no_rkm_medis");
-                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
+                    if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});
+                    }else{
+                        Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{TNo.getText()});
+                    }
                 }                
                 emptTeks(); 
             }else{
-                autoNomor();
-                if(Sequel.menyimpantf2("pasien","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rekam Medis Pasien",36,new String[]{
-                        TNo.getText(),TNm.getText(),TKtp.getText(),CmbJk.getSelectedItem().toString().substring(0,1),TTmp.getText(),
-                        Valid.SetTgl(DTPLahir.getSelectedItem()+""),NmIbu.getText(),
-                        Alamat.getText().replaceAll("ALAMAT",""),CMbGd.getSelectedItem().toString(),Pekerjaan.getText(),CmbStts.getSelectedItem().toString(),cmbAgama.getSelectedItem().toString(),
-                        DTPDaftar.getSelectedItem().toString().substring(6,10)+"-"+DTPDaftar.getSelectedItem().toString().substring(3,5)+"-"+DTPDaftar.getSelectedItem().toString().substring(0,2),
-                        TTlp.getText(),TUmurTh.getText()+" Th "+TUmurBl.getText()+" Bl "+TUmurHr.getText()+" Hr",CMbPnd.getSelectedItem().toString(),CmbKeluarga.getSelectedItem().toString(),Saudara.getText(),
-                        Kdpnj.getText(),TNoPeserta.getText(),kdkel,kdkec,kdkab,PekerjaanPj.getText(),AlamatPj.getText(),KelurahanPj.getText(),KecamatanPj.getText(),KabupatenPj.getText(),kdperusahaan.getText(),
-                        kdsuku.getText(),kdbahasa.getText(),kdcacat.getText(),EMail.getText(),NIP.getText(),kdprop,PropinsiPj.getText()
-                    })==true){
-                    if(akses.getform().equals("DlgReg")){
-                        TCari.setText(TNo.getText());
-                    }
-                    if(chkTNI.isSelected()==true){
-                        Sequel.menyimpan2("pasien_tni","?,?,?,?,?","Data",5,new String[]{
-                            TNo.getText(),kdgolongantni.getText(),kdpangkattni.getText(),
-                            kdsatuantni.getText(),kdjabatantni.getText()
-                        });
-                    }  
-                    if(chkPolri.isSelected()==true){
-                        Sequel.menyimpan2("pasien_polri","?,?,?,?,?,?","Data",5,new String[]{
-                            TNo.getText(),kdgolonganpolri.getText(),kdpangkatpolri.getText(),
-                            kdsatuanpolri.getText(),kdjabatanpolri.getText()
-                        });
-                    }
-                    fungsi.PreloadPasien.tambah(TNo.getText());
-                    if(ChkRM.isSelected()==true){
-                        Sequel.queryu2("delete from set_no_rkm_medis");
-                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
-                    }                
-                    emptTeks(); 
-                }else{
-                    autoNomor();
-                    if(Sequel.menyimpantf2("pasien","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rekam Medis Pasien",36,new String[]{
-                            TNo.getText(),TNm.getText(),TKtp.getText(),CmbJk.getSelectedItem().toString().substring(0,1),TTmp.getText(),
-                            Valid.SetTgl(DTPLahir.getSelectedItem()+""),NmIbu.getText(),
-                            Alamat.getText().replaceAll("ALAMAT",""),CMbGd.getSelectedItem().toString(),Pekerjaan.getText(),CmbStts.getSelectedItem().toString(),cmbAgama.getSelectedItem().toString(),
-                            DTPDaftar.getSelectedItem().toString().substring(6,10)+"-"+DTPDaftar.getSelectedItem().toString().substring(3,5)+"-"+DTPDaftar.getSelectedItem().toString().substring(0,2),
-                            TTlp.getText(),TUmurTh.getText()+" Th "+TUmurBl.getText()+" Bl "+TUmurHr.getText()+" Hr",CMbPnd.getSelectedItem().toString(),CmbKeluarga.getSelectedItem().toString(),Saudara.getText(),
-                            Kdpnj.getText(),TNoPeserta.getText(),kdkel,kdkec,kdkab,PekerjaanPj.getText(),AlamatPj.getText(),KelurahanPj.getText(),KecamatanPj.getText(),KabupatenPj.getText(),kdperusahaan.getText(),
-                            kdsuku.getText(),kdbahasa.getText(),kdcacat.getText(),EMail.getText(),NIP.getText(),kdprop,PropinsiPj.getText()
-                        })==true){
-                        if(akses.getform().equals("DlgReg")){
-                            TCari.setText(TNo.getText());
-                        }
-                        if(chkTNI.isSelected()==true){
-                            Sequel.menyimpan2("pasien_tni","?,?,?,?,?","Data",5,new String[]{
-                                TNo.getText(),kdgolongantni.getText(),kdpangkattni.getText(),
-                                kdsatuantni.getText(),kdjabatantni.getText()
-                            });
-                        }  
-                        if(chkPolri.isSelected()==true){
-                            Sequel.menyimpan2("pasien_polri","?,?,?,?,?,?","Data",5,new String[]{
-                                TNo.getText(),kdgolonganpolri.getText(),kdpangkatpolri.getText(),
-                                kdsatuanpolri.getText(),kdjabatanpolri.getText()
-                            });
-                        }
-                        fungsi.PreloadPasien.tambah(TNo.getText());
-                        if(ChkRM.isSelected()==true){
-                            Sequel.queryu2("delete from set_no_rkm_medis");
-                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
-                        }                
-                        emptTeks();                     
-                    }else{
-                        autoNomor();
-                        if(Sequel.menyimpantf2("pasien","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rekam Medis Pasien",36,new String[]{
-                                TNo.getText(),TNm.getText(),TKtp.getText(),CmbJk.getSelectedItem().toString().substring(0,1),TTmp.getText(),
-                                Valid.SetTgl(DTPLahir.getSelectedItem()+""),NmIbu.getText(),
-                                Alamat.getText().replaceAll("ALAMAT",""),CMbGd.getSelectedItem().toString(),Pekerjaan.getText(),CmbStts.getSelectedItem().toString(),cmbAgama.getSelectedItem().toString(),
-                                DTPDaftar.getSelectedItem().toString().substring(6,10)+"-"+DTPDaftar.getSelectedItem().toString().substring(3,5)+"-"+DTPDaftar.getSelectedItem().toString().substring(0,2),
-                                TTlp.getText(),TUmurTh.getText()+" Th "+TUmurBl.getText()+" Bl "+TUmurHr.getText()+" Hr",CMbPnd.getSelectedItem().toString(),CmbKeluarga.getSelectedItem().toString(),Saudara.getText(),
-                                Kdpnj.getText(),TNoPeserta.getText(),kdkel,kdkec,kdkab,PekerjaanPj.getText(),AlamatPj.getText(),KelurahanPj.getText(),KecamatanPj.getText(),KabupatenPj.getText(),kdperusahaan.getText(),
-                                kdsuku.getText(),kdbahasa.getText(),kdcacat.getText(),EMail.getText(),NIP.getText(),kdprop,PropinsiPj.getText()
-                            })==true){
-                            if(akses.getform().equals("DlgReg")){
-                                TCari.setText(TNo.getText());
-                            }
-                            if(chkTNI.isSelected()==true){
-                                Sequel.menyimpan2("pasien_tni","?,?,?,?,?","Data",5,new String[]{
-                                    TNo.getText(),kdgolongantni.getText(),kdpangkattni.getText(),
-                                    kdsatuantni.getText(),kdjabatantni.getText()
-                                });
-                            }  
-                            if(chkPolri.isSelected()==true){
-                                Sequel.menyimpan2("pasien_polri","?,?,?,?,?,?","Data",5,new String[]{
-                                    TNo.getText(),kdgolonganpolri.getText(),kdpangkatpolri.getText(),
-                                    kdsatuanpolri.getText(),kdjabatanpolri.getText()
-                                });
-                            }
-                            fungsi.PreloadPasien.tambah(TNo.getText());
-                            if(ChkRM.isSelected()==true){
-                                Sequel.queryu2("delete from set_no_rkm_medis");
-                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
-                            }                
-                            emptTeks(); 
-                        }else{
-                            autoNomor();
-                            if(Sequel.menyimpantf("pasien","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rekam Medis Pasien",36,new String[]{
-                                    TNo.getText(),TNm.getText(),TKtp.getText(),CmbJk.getSelectedItem().toString().substring(0,1),TTmp.getText(),
-                                    Valid.SetTgl(DTPLahir.getSelectedItem()+""),NmIbu.getText(),
-                                    Alamat.getText().replaceAll("ALAMAT",""),CMbGd.getSelectedItem().toString(),Pekerjaan.getText(),CmbStts.getSelectedItem().toString(),cmbAgama.getSelectedItem().toString(),
-                                    DTPDaftar.getSelectedItem().toString().substring(6,10)+"-"+DTPDaftar.getSelectedItem().toString().substring(3,5)+"-"+DTPDaftar.getSelectedItem().toString().substring(0,2),
-                                    TTlp.getText(),TUmurTh.getText()+" Th "+TUmurBl.getText()+" Bl "+TUmurHr.getText()+" Hr",CMbPnd.getSelectedItem().toString(),CmbKeluarga.getSelectedItem().toString(),Saudara.getText(),
-                                    Kdpnj.getText(),TNoPeserta.getText(),kdkel,kdkec,kdkab,PekerjaanPj.getText(),AlamatPj.getText(),KelurahanPj.getText(),KecamatanPj.getText(),KabupatenPj.getText(),kdperusahaan.getText(),
-                                    kdsuku.getText(),kdbahasa.getText(),kdcacat.getText(),EMail.getText(),NIP.getText(),kdprop,PropinsiPj.getText()
-                                })==true){
-                                if(akses.getform().equals("DlgReg")){
-                                    TCari.setText(TNo.getText());
-                                }
-                                if(chkTNI.isSelected()==true){
-                                    Sequel.menyimpan2("pasien_tni","?,?,?,?,?","Data",5,new String[]{
-                                        TNo.getText(),kdgolongantni.getText(),kdpangkattni.getText(),
-                                        kdsatuantni.getText(),kdjabatantni.getText()
-                                    });
-                                }  
-                                if(chkPolri.isSelected()==true){
-                                    Sequel.menyimpan2("pasien_polri","?,?,?,?,?,?","Data",5,new String[]{
-                                        TNo.getText(),kdgolonganpolri.getText(),kdpangkatpolri.getText(),
-                                        kdsatuanpolri.getText(),kdjabatanpolri.getText()
-                                    });
-                                }
-                                fungsi.PreloadPasien.tambah(TNo.getText());
-                                if(ChkRM.isSelected()==true){
-                                    Sequel.queryu2("delete from set_no_rkm_medis");
-                                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{TNo.getText()});            
-                                }                
-                                emptTeks(); 
-                            }else{
-                                TNm.requestFocus();
-                                autoNomor();
-                            }
-                        }
-                    }
-                }
+                JOptionPane.showMessageDialog(null,"Gagal menyimpan data pasien, silahkan simpan ulang.");
+                TNm.requestFocus();
             }
         }
     }              
@@ -10162,6 +10032,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
 
     private void autoNomor() {  
         if(Kd2.getText().equals("")){
+            muatPengaturanUrutanRM();
             if(ChkRM.isSelected()==true){
                 if(tahun.equals("Yes")){
                     awalantahun=DTPDaftar.getSelectedItem().toString().substring(8,10);
@@ -10211,9 +10082,82 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
                     }            
                 }
             }
+
+            lompatiNoRmTerpakai();
         }
     }
+
+    private void muatPengaturanUrutanRM() {
+        pengurutan=Sequel.cariIsi("select urutan from set_urut_no_rkm_medis");
+        tahun=Sequel.cariIsi("select tahun from set_urut_no_rkm_medis");
+        bulan=Sequel.cariIsi("select bulan from set_urut_no_rkm_medis");
+        posisitahun=Sequel.cariIsi("select posisi_tahun_bulan from set_urut_no_rkm_medis");
+    }
     
+    // Menyusun No.RM lengkap (dengan token tahun/bulan) dari 6 digit sequence.
+    private String susunTNo(String noRm){
+        if(posisitahun.equals("Depan")){
+            return awalantahun+awalanbulan+noRm;
+        }else{
+            if(!(awalanbulan+awalantahun).equals("")){
+                return noRm+"-"+awalanbulan+awalantahun;
+            }else{
+                return noRm;
+            }
+        }
+    }
+
+    // Mengubah nilai urut (integer) menjadi 6 digit sequence sesuai pengurutan (Straight/Middle/Terminal).
+    private String bentukNoRm(long nilai){
+        String s=String.format("%06d",nilai);
+        if(s.length()!=6){
+            return s;
+        }
+        switch (pengurutan) {
+            case "Middle":
+                return s.substring(2,4)+s.substring(0,2)+s.substring(4,6);
+            case "Terminal":
+                return s.substring(4,6)+s.substring(2,4)+s.substring(0,2);
+            default:
+                return s;
+        }
+    }
+
+    // Mengembalikan nilai urut (integer) dari 6 digit sequence yang sudah dipermutasi; -1 jika tidak valid.
+    private long nilaiSeq(String noRm){
+        if(noRm==null || noRm.length()!=6){
+            return -1;
+        }
+        try{
+            switch (pengurutan) {
+                case "Middle":
+                    return Long.parseLong(noRm.substring(2,4)+noRm.substring(0,2)+noRm.substring(4,6));
+                case "Terminal":
+                    return Long.parseLong(noRm.substring(4,6)+noRm.substring(2,4)+noRm.substring(0,2));
+                default:
+                    return Long.parseLong(noRm);
+            }
+        }catch(NumberFormatException e){
+            return -1;
+        }
+    }
+
+    // Naik satu-satu dari nomor hasil generate sampai menemukan nomor yang belum terpakai di tabel pasien.
+    // Bertahap, agar mengisi celah nomor kosong terdekat dan tidak melompat terlalu jauh.
+    private void lompatiNoRmTerpakai(){
+        long nilai=nilaiSeq(NoRm.getText());
+        if(nilai<0){
+            return;
+        }
+        int jaga=0;
+        while(Sequel.cariInteger("select count(*) from pasien where no_rkm_medis='"+TNo.getText()+"'")>0 && jaga<1000){
+            nilai++;
+            NoRm.setText(bentukNoRm(nilai));
+            TNo.setText(susunTNo(NoRm.getText()));
+            jaga++;
+        }
+    }
+
     public void setPasien(String NamaPasien,String Kontak,String Alamat,
             String TempatLahir,String TglLahir,String JK,String NoKartuJKN,String NIK){
         this.TNm.setText(NamaPasien);

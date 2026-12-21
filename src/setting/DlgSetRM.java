@@ -1507,11 +1507,16 @@ public class DlgSetRM extends javax.swing.JDialog {
             case 1:
                 if(tabMode2.getRowCount()==0){
                     Sequel.menyimpan("set_urut_no_rkm_medis","'"+cmburut.getSelectedItem()+"','"+cmbYesTahun.getSelectedItem()+"','"+cmbYesBulan.getSelectedItem()+"','"+cmbPosisi.getSelectedItem()+"'","Pengurutan");
-                    tampilurut();
-                }else if(tabMode2.getRowCount()>0){
-                    JOptionPane.showMessageDialog(null,"Maaf, Hanya diijinkan satu pengaturan ...!!!!");
-                    cmburut.requestFocus();
-                }   break;
+                }else{
+                    Sequel.mengedit("set_urut_no_rkm_medis","1=1","urutan=?,tahun=?,bulan=?,posisi_tahun_bulan=?",4,new String[]{
+                        cmburut.getSelectedItem().toString(),
+                        cmbYesTahun.getSelectedItem().toString(),
+                        cmbYesBulan.getSelectedItem().toString(),
+                        cmbPosisi.getSelectedItem().toString()
+                    });
+                }
+                tampilurut();
+                break;
             case 2:
                 if(tabMode3.getRowCount()==0){
                     Sequel.menyimpan("set_alamat_pasien",

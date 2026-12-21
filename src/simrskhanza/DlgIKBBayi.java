@@ -55,6 +55,7 @@ public class DlgIKBBayi extends javax.swing.JDialog {
     private DlgCariPegawai pegawai=new DlgCariPegawai(null,false);
     private DUKCAPILJakartaCekNik cekViaDukcapilJakarta=new DUKCAPILJakartaCekNik();
     private DUKCAPILJakartaPostLahir postlahir=new DUKCAPILJakartaPostLahir();
+    private String seqRm="";
     private String pengurutan="",bulan="",tahun="",awalantahun="",awalanbulan="",posisitahun="",
             nokk="",nmbayi="",tgllhr="",jamlhr="",jk="",jnslhr="",lahirke="",brt="",
             pjg="",pnlglhr="",nikibu="",nmibu="",alamatibu="",kerjaibu="",nikayah="",
@@ -2916,8 +2917,11 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                             tbAPGAR.getValueAt(0,6).toString()+"','"+tbAPGAR.getValueAt(1,6).toString()+"','"+tbAPGAR.getValueAt(2,6).toString()+"','"+
                             tbAPGAR.getValueAt(3,6).toString()+"','"+tbAPGAR.getValueAt(4,6).toString()+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                             Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                Sequel.queryu2("delete from set_no_rkm_medis");
-                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()}); 
+                                if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                }else{
+                                    Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                }
                                 emptTeks();
                         }else{
                             Sequel.meghapus("pasien","no_rkm_medis",NoRm.getText());
@@ -2948,8 +2952,11 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                     Valid.SetInteger(tbAPGAR.getValueAt(0,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(1,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(2,6).toString())+"','"+
                                     Valid.SetInteger(tbAPGAR.getValueAt(3,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(4,6).toString())+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                                     Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                        Sequel.queryu2("delete from set_no_rkm_medis");
-                                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()}); 
+                                        if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                        }else{
+                                            Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                        }
                                         emptTeks();
                                 }else{
                                     Sequel.meghapus("pasien","no_rkm_medis",NoRm.getText());
@@ -2980,8 +2987,11 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                         Valid.SetInteger(tbAPGAR.getValueAt(0,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(1,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(2,6).toString())+"','"+
                                         Valid.SetInteger(tbAPGAR.getValueAt(3,6).toString())+"','"+Valid.SetInteger(tbAPGAR.getValueAt(4,6).toString())+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                                         Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                            Sequel.queryu2("delete from set_no_rkm_medis");
-                                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()}); 
+                                            if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                            }else{
+                                                Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                            }
                                             emptTeks();
                                     }else{
                                         Sequel.meghapus("pasien","no_rkm_medis",NoRm.getText());
@@ -3440,8 +3450,11 @@ private void MnKartuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                                     tbAPGAR.getValueAt(0,6).toString()+"','"+tbAPGAR.getValueAt(1,6).toString()+"','"+tbAPGAR.getValueAt(2,6).toString()+"','"+
                                     tbAPGAR.getValueAt(3,6).toString()+"','"+tbAPGAR.getValueAt(4,6).toString()+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                                     Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                        Sequel.queryu2("delete from set_no_rkm_medis");
-                                        Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                        if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                        }else{
+                                            Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                        }
                                         Sequel.menyimpan("bridging_dukcapil","?,?",2,new String[]{NoRm.getText(),postlahir.UID});
                                         emptTeks();
                                 }                                           
@@ -3475,8 +3488,11 @@ private void MnKartuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                                         tbAPGAR.getValueAt(0,6).toString()+"','"+tbAPGAR.getValueAt(1,6).toString()+"','"+tbAPGAR.getValueAt(2,6).toString()+"','"+
                                         tbAPGAR.getValueAt(3,6).toString()+"','"+tbAPGAR.getValueAt(4,6).toString()+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                                         Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                            Sequel.queryu2("delete from set_no_rkm_medis");
-                                            Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                            if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                            }else{
+                                                Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                            }
                                             Sequel.menyimpan("bridging_dukcapil","?,?",2,new String[]{NoRm.getText(),postlahir.UID});
                                             emptTeks();
                                     }  
@@ -3510,8 +3526,11 @@ private void MnKartuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                                             tbAPGAR.getValueAt(0,6).toString()+"','"+tbAPGAR.getValueAt(1,6).toString()+"','"+tbAPGAR.getValueAt(2,6).toString()+"','"+
                                             tbAPGAR.getValueAt(3,6).toString()+"','"+tbAPGAR.getValueAt(4,6).toString()+"','"+N10.getText()+"','"+Resusitas.getText()+"','"+ObatDiberikan.getText()+"','"+
                                             Mikasi.getText()+"','"+Mikonium.getText()+"'","No.RM/No.SKL")==true){
-                                                Sequel.queryu2("delete from set_no_rkm_medis");
-                                                Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                                if(Sequel.cariInteger("select count(*) from set_no_rkm_medis")==0){
+                                                    Sequel.queryu2("insert into set_no_rkm_medis values(?)",1,new String[]{NoRm.getText()});
+                                                }else{
+                                                    Sequel.queryu2("update set_no_rkm_medis set no_rkm_medis=?",1,new String[]{NoRm.getText()});
+                                                }
                                                 Sequel.menyimpan("bridging_dukcapil","?,?",2,new String[]{NoRm.getText(),postlahir.UID});
                                                 emptTeks();
                                         }                                                  
@@ -4324,6 +4343,8 @@ private void MnKartuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                 }            
             }
 
+            seqRm=NoRm.getText();
+
             if(posisitahun.equals("Depan")){
                 NoRm.setText(awalantahun+awalanbulan+NoRm.getText());
             }else if(posisitahun.equals("Belakang")){
@@ -4333,9 +4354,56 @@ private void MnKartuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                     NoRm.setText(NoRm.getText());
                 }            
             }
+            lompatiNoRmTerpakai();
         }        
     }
     
+    private void lompatiNoRmTerpakai(){
+        long nilai=nilaiSeq(seqRm);
+        if(nilai<0){ return; }
+        int jaga=0;
+        while(Sequel.cariInteger("select count(*) from pasien where no_rkm_medis='"+NoRm.getText()+"'")>0 && jaga<1000){
+            nilai++;
+            seqRm=bentukNoRm(nilai);
+            NoRm.setText(susunNoRm(seqRm));
+            jaga++;
+        }
+    }
+
+    private String susunNoRm(String seq){
+        if(posisitahun.equals("Depan")){
+            return awalantahun+awalanbulan+seq;
+        }else if(posisitahun.equals("Belakang")){
+            if(!(awalanbulan+awalantahun).equals("")){
+                return seq+"-"+awalanbulan+awalantahun;
+            }else{
+                return seq;
+            }
+        }
+        return seq;
+    }
+
+    private String bentukNoRm(long nilai){
+        String s=String.format("%06d",nilai);
+        if(s.length()!=6){ return s; }
+        switch (pengurutan) {
+            case "Middle": return s.substring(2,4)+s.substring(0,2)+s.substring(4,6);
+            case "Terminal": return s.substring(4,6)+s.substring(2,4)+s.substring(0,2);
+            default: return s;
+        }
+    }
+
+    private long nilaiSeq(String noRm){
+        if(noRm==null || noRm.length()!=6){ return -1; }
+        try{
+            switch (pengurutan) {
+                case "Middle": return Long.parseLong(noRm.substring(2,4)+noRm.substring(0,2)+noRm.substring(4,6));
+                case "Terminal": return Long.parseLong(noRm.substring(4,6)+noRm.substring(2,4)+noRm.substring(0,2));
+                default: return Long.parseLong(noRm);
+            }
+        }catch(NumberFormatException e){ return -1; }
+    }
+
     public JTable getTable(){
         return tbDokter;
     }
