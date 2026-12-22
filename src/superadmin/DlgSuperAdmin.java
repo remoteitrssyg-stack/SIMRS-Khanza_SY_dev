@@ -27,11 +27,13 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.WindowConstants;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -60,8 +62,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     private static final int KOLOM_JUMLAH = 5;
     private static final int KOLOM_STATUS = 6;
     private static final int KOLOM_WAKTU = 7;
-    private static final int KOLOM_AKSI = 8;
-    private static final int KOLOM_DEVICE = 9;
+    private static final int KOLOM_GRUP = 8;
+    private static final int KOLOM_AKSI = 9;
+    private static final int KOLOM_DEVICE = 10;
 
     // --- Palet warna modern ---
     private static final Color WARNA_LATAR = new Color(0xF1F5F9);
@@ -89,9 +92,11 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
     private final DefaultTableModel tabMode;
     private final JTable tbKlien;
+    private final JScrollPane scrollKlien;
     private final JLabel lblJumlah = new JLabel();
     private final Connection koneksi = koneksiDB.condb();
     private final SimpleDateFormat formatWaktu = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
+    private javax.swing.Timer timerRefresh;
 
     public DlgSuperAdmin(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
@@ -105,8 +110,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         root.add(buatHeader(), BorderLayout.NORTH);
 
         tabMode = new DefaultTableModel(null, new Object[]{
-            "Nama Komputer", "User SIMRS", "User Windows", "Alamat IP",
-            "Versi Khanza", "Jumlah Instance", "Status Koneksi", "Aktif Terakhir", "Aksi", "Kode Device"
+            "Nama Device", "User SIMRS", "User Windows", "Alamat IP",
+            "Versi Khanza", "Jumlah Instance", "Status Koneksi", "Aktif Terakhir", "Grup", "Aksi", "Kode Device"
         }) {
             @Override public boolean isCellEditable(int baris, int kolom) {
                 return false;
@@ -116,15 +121,15 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         siapkanTabel();
         pasangTombolBaris();
 
-        JScrollPane scroll = new JScrollPane(tbKlien);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setViewportBorder(null);
-        JViewport viewport = scroll.getViewport();
+        scrollKlien = new JScrollPane(tbKlien);
+        scrollKlien.setBorder(BorderFactory.createEmptyBorder());
+        scrollKlien.setViewportBorder(null);
+        JViewport viewport = scrollKlien.getViewport();
         viewport.setBackground(WARNA_KARTU);
 
         Kartu kartu = new Kartu(new BorderLayout());
         kartu.setBorder(BorderFactory.createEmptyBorder(14, 16, 6, 16));
-        kartu.add(scroll, BorderLayout.CENTER);
+        kartu.add(scrollKlien, BorderLayout.CENTER);
         lblJumlah.setFont(F_SUB);
         lblJumlah.setForeground(WARNA_TEKS_LEMBUT);
         lblJumlah.setBorder(BorderFactory.createEmptyBorder(10, 2, 6, 2));
@@ -138,7 +143,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
         root.add(buatFooter(), BorderLayout.SOUTH);
 
-        setSize(1380, 620);
+        setSize(1480, 640);
         setMinimumSize(new Dimension(1180, 480));
         setLocationRelativeTo(parent);
 
@@ -151,7 +156,55 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
             });
             return;
         }
+        pastikanTabelGrup();
+        pastikanTabelDevice();
+        bersihkanRiwayatLama();
         tampilKlien();
+        mulaiRefreshOtomatis();
+    }
+
+    /**
+     * Menyegarkan daftar komputer secara berkala agar PC yang sudah ditutup
+     * langsung hilang dari dashboard tanpa harus menekan Refresh.
+     */
+    private void mulaiRefreshOtomatis() {
+        timerRefresh = new javax.swing.Timer(10000, event -> muatUlangKlien());
+        timerRefresh.setCoalesce(true);
+        timerRefresh.start();
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent evt) {
+                hentikanRefreshOtomatis();
+            }
+            @Override public void windowClosed(java.awt.event.WindowEvent evt) {
+                hentikanRefreshOtomatis();
+            }
+        });
+    }
+
+    private void hentikanRefreshOtomatis() {
+        if (timerRefresh != null) {
+            timerRefresh.stop();
+            timerRefresh = null;
+        }
+    }
+
+    /** Memuat ulang daftar tanpa mengganggu baris terpilih dan posisi gulir. */
+    private void muatUlangKlien() {
+        String deviceTerpilih = null;
+        int baris = tbKlien.getSelectedRow();
+        if (baris >= 0) {
+            deviceTerpilih = String.valueOf(tabMode.getValueAt(tbKlien.convertRowIndexToModel(baris), KOLOM_DEVICE));
+        }
+        int posisiGulir = scrollKlien.getViewport().getViewPosition().y;
+        tampilKlien();
+        if (deviceTerpilih != null) {
+            int model = cariBarisDevice(deviceTerpilih);
+            int view = model < 0 ? -1 : tbKlien.convertRowIndexToView(model);
+            if (view >= 0) {
+                tbKlien.setRowSelectionInterval(view, view);
+            }
+        }
+        scrollKlien.getViewport().setViewPosition(new java.awt.Point(0, posisiGulir));
     }
 
     private JPanel buatHeader() {
@@ -225,8 +278,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.getColumnModel().getColumn(KOLOM_JUMLAH).setPreferredWidth(70);
         tbKlien.getColumnModel().getColumn(KOLOM_STATUS).setPreferredWidth(95);
         tbKlien.getColumnModel().getColumn(KOLOM_WAKTU).setPreferredWidth(135);
-        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setPreferredWidth(420);
-        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setMinWidth(400);
+        tbKlien.getColumnModel().getColumn(KOLOM_GRUP).setPreferredWidth(110);
+        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setPreferredWidth(540);
+        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setMinWidth(520);
         tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setCellRenderer(new PanelAksi());
         tbKlien.getColumnModel().getColumn(KOLOM_STATUS).setCellRenderer(new StatusRenderer());
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setMinWidth(0);
@@ -250,42 +304,84 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
      */
     public void tampilKlien() {
         tabMode.setRowCount(0);
-        int jumlah = 0;
+        java.util.List<GrupIP> daftarGrup = muatGrupIP();
+        java.util.List<Object[]> baris = new java.util.ArrayList<>();
         try (PreparedStatement q = koneksi.prepareStatement(
-                "select coalesce(device_id,kode_klien) as kode_device,"
-              + "max(nama_pc) as nama_pc,max(alamat_ip) as alamat_ip,"
-              + "max(user_windows) as user_windows,"
-              + "group_concat(distinct username order by username separator ', ') as daftar_user,"
-              + "group_concat(distinct versi order by versi separator ', ') as daftar_versi,"
-              + "count(*) as jml_instance,max(waktu_aktif) as waktu_aktif "
-              + "from rsudsy_super_admin "
-              + "where waktu_aktif >= timestampadd(second,-90,current_timestamp) "
+                "select coalesce(s.device_id,s.kode_klien) as kode_device,"
+              + "max(s.nama_pc) as nama_pc,max(d.nama_device) as nama_device,"
+              + "max(s.alamat_ip) as alamat_ip,"
+              + "max(s.user_windows) as user_windows,"
+              + "group_concat(distinct s.username order by s.username separator ', ') as daftar_user,"
+              + "group_concat(distinct s.versi order by s.versi separator ', ') as daftar_versi,"
+              + "count(*) as jml_instance,max(s.waktu_aktif) as waktu_aktif "
+              + "from rsudsy_super_admin s "
+              + "left join rsudsy_super_admin_device d on d.device_id=coalesce(s.device_id,s.kode_klien) "
+              + "where s.waktu_aktif >= timestampadd(second,-90,current_timestamp) "
               + "group by kode_device "
-              + "order by max(waktu_aktif) desc")) {
+              + "order by max(s.waktu_aktif) desc")) {
             q.setQueryTimeout(10);
             try (ResultSet row = q.executeQuery()) {
                 while (row.next()) {
                     Timestamp waktu = row.getTimestamp("waktu_aktif");
-                    tabMode.addRow(new Object[]{
-                        row.getString("nama_pc"),
+                    String ip = row.getString("alamat_ip");
+                    String namaDevice = row.getString("nama_device");
+                    String namaPc = row.getString("nama_pc");
+                    String namaTampil = (namaDevice != null && !namaDevice.trim().isEmpty())
+                            ? namaDevice.trim() : namaPc;
+                    baris.add(new Object[]{
+                        namaTampil,
                         row.getString("daftar_user"),
                         row.getString("user_windows"),
-                        row.getString("alamat_ip"),
+                        ip,
                         row.getString("daftar_versi"),
                         row.getInt("jml_instance"),
                         "Terhubung",
                         waktu == null ? "" : formatWaktu.format(waktu),
+                        namaGrupUntuk(ip, daftarGrup),
                         "",
                         row.getString("kode_device")
                     });
-                    jumlah++;
                 }
             }
         } catch (Exception exception) {
             lblJumlah.setText("Gagal memuat data: " + exception.getMessage());
             return;
         }
-        lblJumlah.setText("Total: " + jumlah + " komputer aktif (terhubung)");
+        // Urutkan agar baris dari grup yang sama tampil berdekatan.
+        baris.sort((a, b) -> bandingGrup((String) a[KOLOM_GRUP], (String) b[KOLOM_GRUP]));
+        for (Object[] isi : baris) {
+            tabMode.addRow(isi);
+        }
+        lblJumlah.setText("Total: " + baris.size() + " komputer aktif (terhubung)"
+                + catatanGrup(daftarGrup));
+    }
+
+    /** Ringkasan jumlah baris per grup untuk ditampilkan pada label bawah tabel. */
+    private String catatanGrup(java.util.List<GrupIP> daftarGrup) {
+        if (daftarGrup.isEmpty() || tabMode.getRowCount() == 0) {
+            return "";
+        }
+        java.util.LinkedHashMap<String, Integer> hitung = new java.util.LinkedHashMap<>();
+        for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
+            String grup = String.valueOf(tabMode.getValueAt(baris, KOLOM_GRUP));
+            if (grup == null || grup.trim().isEmpty()) {
+                continue;
+            }
+            hitung.merge(grup, 1, Integer::sum);
+        }
+        if (hitung.isEmpty()) {
+            return "";
+        }
+        StringBuilder teks = new StringBuilder("  |  ");
+        boolean pertama = true;
+        for (java.util.Map.Entry<String, Integer> entri : hitung.entrySet()) {
+            if (!pertama) {
+                teks.append(", ");
+            }
+            teks.append(entri.getKey()).append(" (").append(entri.getValue()).append(")");
+            pertama = false;
+        }
+        return teks.toString();
     }
 
     /** Menyiapkan deteksi klik tombol pada kolom Aksi untuk tiap baris. */
@@ -311,7 +407,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                         : (kena == probe.btnTutup) ? "TUTUP"
                         : (kena == probe.btnCek) ? "CEK"
                         : (kena == probe.btnTerminal) ? "TERMINAL"
-                        : (kena == probe.btnSpesifikasi) ? "SPESIFIKASI" : null;
+                        : (kena == probe.btnSpesifikasi) ? "SPESIFIKASI"
+                        : (kena == probe.btnGrup) ? "GRUP"
+                        : (kena == probe.btnNama) ? "NAMA" : null;
                 if (aksi == null) {
                     return;
                 }
@@ -322,6 +420,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                     bukaTerminal(model);
                 } else if ("SPESIFIKASI".equals(aksi)) {
                     tampilSpesifikasi(model);
+                } else if ("GRUP".equals(aksi)) {
+                    aturGrup(model);
+                } else if ("NAMA".equals(aksi)) {
+                    aturDevice(model);
                 } else {
                     kirimPerangkat(String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE)), aksi);
                 }
@@ -564,6 +666,376 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                 "Cek Koneksi - " + nama, JOptionPane.INFORMATION_MESSAGE);
     }
 
+    /** Membuat tabel grup bila belum ada (migrasi otomatis). */
+    private void pastikanTabelGrup() {
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.setQueryTimeout(10);
+            st.executeUpdate("create table if not exists rsudsy_super_admin_grup ("
+                    + "nama_grup varchar(100) not null primary key,"
+                    + "ip_awal varchar(45) not null,"
+                    + "ip_akhir varchar(45) not null)");
+        } catch (Exception exception) {
+            // Bila pembuatan tabel gagal, fitur grup cukup dinonaktifkan.
+        }
+    }
+
+    /** Membuat tabel pendaftaran device permanen bila belum ada (migrasi otomatis). */
+    private void pastikanTabelDevice() {
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.setQueryTimeout(10);
+            st.executeUpdate("create table if not exists rsudsy_super_admin_device ("
+                    + "device_id varchar(64) not null primary key,"
+                    + "nama_device varchar(100) default null,"
+                    + "nama_pc varchar(100) default null,"
+                    + "alamat_ip varchar(45) default null,"
+                    + "waktu_daftar datetime default null,"
+                    + "waktu_terakhir datetime default null)");
+        } catch (Exception exception) {
+            // Bila pembuatan tabel gagal, fitur nama device cukup dinonaktifkan.
+        }
+    }
+
+    /**
+     * Menghapus riwayat heartbeat yang sudah lama agar tabel rsudsy_super_admin
+     * tidak menumpuk. Identitas device tetap tersimpan di rsudsy_super_admin_device,
+     * jadi penghapusan ini tidak menghilangkan daftar device.
+     */
+    private void bersihkanRiwayatLama() {
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "delete from rsudsy_super_admin where waktu_aktif < timestampadd(day,-1,current_timestamp)")) {
+            q.setQueryTimeout(10);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Abaikan bila akun tidak berhak menghapus / tabel belum ada.
+        }
+    }
+
+    /**
+     * Dialog pengaturan identitas device satu baris: mengubah nama device atau
+     * menghapus identitasnya (mis. untuk device yang sudah diganti/tidak dipakai).
+     * Bila device masih aktif, identitasnya akan terdaftar kembali otomatis
+     * melalui heartbeat sehingga penghapusan sebaiknya untuk device yang benar-benar
+     * sudah tidak dipakai.
+     */
+    private void aturDevice(int model) {
+        String device = String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE));
+        String namaSekarang = String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA));
+
+        JTextField txtNama = new JTextField(namaSekarang, 24);
+        JPanel panel = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
+        panel.add(new JLabel("Nama device"));
+        panel.add(txtNama);
+
+        Object[] opsi = {"Simpan", "Hapus Device", "Batal"};
+        int pilih = JOptionPane.showOptionDialog(this, panel,
+                "Atur Device - " + namaSekarang,
+                JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, opsi, opsi[0]);
+
+        if (pilih == 0) {
+            String nama = txtNama.getText().trim();
+            if (nama.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Nama device tidak boleh kosong.",
+                        "Device", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            simpanNamaDevice(device, nama);
+            tampilKlien();
+        } else if (pilih == 1) {
+            int konfirmasi = JOptionPane.showConfirmDialog(this,
+                    "Hapus identitas device \"" + namaSekarang + "\"?\n"
+                  + "Gunakan untuk device yang sudah tidak dipakai/diganti.\n"
+                  + "Bila device masih aktif, identitasnya akan terdaftar kembali otomatis.",
+                    "Konfirmasi", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (konfirmasi != JOptionPane.YES_OPTION) {
+                return;
+            }
+            hapusDevice(device);
+            tampilKlien();
+        }
+    }
+
+    /** Menghapus identitas device beserta sisa riwayat heartbeat-nya. */
+    private void hapusDevice(String device) {
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "delete from rsudsy_super_admin_device where device_id=?")) {
+            q.setQueryTimeout(10);
+            q.setString(1, device);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            JOptionPane.showMessageDialog(this, "Gagal menghapus device: " + exception.getMessage(),
+                    "Device", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "delete from rsudsy_super_admin where coalesce(device_id,kode_klien)=?")) {
+            q.setQueryTimeout(10);
+            q.setString(1, device);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Sisa riwayat heartbeat akan dibersihkan otomatis oleh pembersihan berkala.
+        }
+    }
+
+    /** Menyimpan nama device ke tabel pendaftaran permanen (upsert). */
+    private void simpanNamaDevice(String device, String nama) {
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "insert into rsudsy_super_admin_device (device_id,nama_device,waktu_daftar,waktu_terakhir) "
+              + "values (?,?,current_timestamp,current_timestamp) "
+              + "on duplicate key update nama_device=values(nama_device)")) {
+            q.setQueryTimeout(10);
+            q.setString(1, device);
+            q.setString(2, nama);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            JOptionPane.showMessageDialog(this, "Gagal menyimpan nama device: " + exception.getMessage(),
+                    "Nama Device", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /** Membaca seluruh definisi grup (nama + rentang IP) dari basis data. */
+    private java.util.List<GrupIP> muatGrupIP() {
+        java.util.List<GrupIP> daftar = new java.util.ArrayList<>();
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "select nama_grup,ip_awal,ip_akhir from rsudsy_super_admin_grup order by nama_grup")) {
+            q.setQueryTimeout(10);
+            try (ResultSet row = q.executeQuery()) {
+                while (row.next()) {
+                    daftar.add(new GrupIP(row.getString("nama_grup"),
+                            row.getString("ip_awal"), row.getString("ip_akhir")));
+                }
+            }
+        } catch (Exception exception) {
+            // Tabel grup mungkin belum ada; kembalikan daftar kosong.
+        }
+        return daftar;
+    }
+
+    /** Mengembalikan nama grup yang rentang IP-nya mencakup alamat tersebut. */
+    private static String namaGrupUntuk(String alamatIp, java.util.List<GrupIP> daftarGrup) {
+        if (alamatIp == null || daftarGrup == null) {
+            return "";
+        }
+        for (GrupIP grup : daftarGrup) {
+            if (alamatDalamRentang(alamatIp, grup.ipAwal, grup.ipAkhir)) {
+                return grup.nama;
+            }
+        }
+        return "";
+    }
+
+    /** Mengubah alamat IPv4 menjadi bilangan bulat; -1 bila bukan IPv4 valid. */
+    private static long ipKeLong(String ip) {
+        if (ip == null) {
+            return -1;
+        }
+        String bersih = ip.trim();
+        if (bersih.isEmpty()) {
+            return -1;
+        }
+        String[] bagian = bersih.split("\\.");
+        if (bagian.length != 4) {
+            return -1;
+        }
+        long hasil = 0;
+        for (String potongan : bagian) {
+            int nilai;
+            try {
+                nilai = Integer.parseInt(potongan);
+            } catch (Exception exception) {
+                return -1;
+            }
+            if (nilai < 0 || nilai > 255) {
+                return -1;
+            }
+            hasil = (hasil << 8) | nilai;
+        }
+        return hasil;
+    }
+
+    /** Memeriksa apakah alamat berada di dalam rentang [awal, akhir] (inklusif). */
+    private static boolean alamatDalamRentang(String alamat, String awal, String akhir) {
+        long nilai = ipKeLong(alamat);
+        long batas1 = ipKeLong(awal);
+        long batas2 = ipKeLong(akhir);
+        if (nilai < 0) {
+            // Bukan IPv4 (mis. IPv6): bandingkan sebagai teks agar tetap bisa dipakai.
+            if (awal == null || akhir == null) {
+                return false;
+            }
+            String rendah = awal.trim();
+            String tinggi = akhir.trim();
+            return alamat.trim().compareToIgnoreCase(rendah) >= 0
+                    && alamat.trim().compareToIgnoreCase(tinggi) <= 0;
+        }
+        if (batas1 < 0 && batas2 < 0) {
+            return false;
+        }
+        if (batas1 < 0) {
+            batas1 = batas2;
+        }
+        if (batas2 < 0) {
+            batas2 = batas1;
+        }
+        long bawah = Math.min(batas1, batas2);
+        long atas = Math.max(batas1, batas2);
+        return nilai >= bawah && nilai <= atas;
+    }
+
+    /** Pembanding urutan baris: baris tanpa grup diletakkan paling bawah. */
+    private static int bandingGrup(String grup1, String grup2) {
+        boolean kosong1 = grup1 == null || grup1.trim().isEmpty();
+        boolean kosong2 = grup2 == null || grup2.trim().isEmpty();
+        if (kosong1 && kosong2) {
+            return 0;
+        }
+        if (kosong1) {
+            return 1;
+        }
+        if (kosong2) {
+            return -1;
+        }
+        return grup1.compareToIgnoreCase(grup2);
+    }
+
+    /**
+     * Dialog pengaturan grup IP untuk satu baris: membuat/memperbarui grup
+     * (nama + rentang IP) atau menghapusnya. Nilai awal diisi dari alamat IP
+     * baris sehingga grup dapat ditambahkan langsung dari baris terkait.
+     */
+    private void aturGrup(int model) {
+        String namaPc = String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA));
+        String alamatIp = String.valueOf(tabMode.getValueAt(model, KOLOM_IP));
+        String ipAwalBaris = alamatIp == null ? "" : alamatIp.trim();
+        Object grupTerpilih = tabMode.getValueAt(model, KOLOM_GRUP);
+        String grupBaris = grupTerpilih == null ? "" : String.valueOf(grupTerpilih).trim();
+
+        java.util.List<GrupIP> daftarGrup = muatGrupIP();
+
+        JTextField txtNama = new JTextField(grupBaris, 20);
+        JTextField txtAwal = new JTextField(ipAwalBaris, 20);
+        JTextField txtAkhir = new JTextField(ipAwalBaris, 20);
+
+        java.util.List<String> pilihanGrup = new java.util.ArrayList<>();
+        for (GrupIP grup : daftarGrup) {
+            pilihanGrup.add(grup.nama);
+        }
+        JComboBox<String> cmbGrup = new JComboBox<>(pilihanGrup.toArray(new String[0]));
+        cmbGrup.setSelectedItem(null);
+        cmbGrup.addActionListener(evt -> {
+            String pilih = (String) cmbGrup.getSelectedItem();
+            if (pilih == null) {
+                return;
+            }
+            for (GrupIP grup : daftarGrup) {
+                if (grup.nama.equals(pilih)) {
+                    txtNama.setText(grup.nama);
+                    txtAwal.setText(grup.ipAwal);
+                    txtAkhir.setText(grup.ipAkhir);
+                    break;
+                }
+            }
+        });
+
+        JPanel panel = new JPanel(new java.awt.GridLayout(0, 2, 8, 6));
+        panel.add(new JLabel("Grup tersimpan"));
+        panel.add(cmbGrup);
+        panel.add(new JLabel("Nama grup"));
+        panel.add(txtNama);
+        panel.add(new JLabel("IP awal"));
+        panel.add(txtAwal);
+        panel.add(new JLabel("IP akhir"));
+        panel.add(txtAkhir);
+
+        Object[] opsi = {"Simpan", "Hapus Grup", "Batal"};
+        int pilih = JOptionPane.showOptionDialog(this, panel,
+                "Atur Grup IP - " + namaPc,
+                JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, opsi, opsi[0]);
+
+        if (pilih == 0) {
+            String nama = txtNama.getText().trim();
+            String awal = txtAwal.getText().trim();
+            String akhir = txtAkhir.getText().trim();
+            if (nama.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Nama grup wajib diisi.",
+                        "Grup IP", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (awal.isEmpty() || akhir.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "IP awal dan IP akhir wajib diisi.",
+                        "Grup IP", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            simpanGrup(nama, awal, akhir);
+            tampilKlien();
+        } else if (pilih == 1) {
+            String nama = txtNama.getText().trim();
+            if (nama.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Pilih atau isi nama grup yang ingin dihapus.",
+                        "Grup IP", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int konfirmasi = JOptionPane.showConfirmDialog(this,
+                    "Hapus grup \"" + nama + "\"?", "Konfirmasi",
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (konfirmasi != JOptionPane.YES_OPTION) {
+                return;
+            }
+            hapusGrup(nama);
+            tampilKlien();
+        }
+    }
+
+    /** Menyimpan grup (nama + rentang IP); menimpa rentang lama bila nama sama. */
+    private void simpanGrup(String nama, String awal, String akhir) {
+        try {
+            try (PreparedStatement hapus = koneksi.prepareStatement(
+                    "delete from rsudsy_super_admin_grup where nama_grup=?")) {
+                hapus.setQueryTimeout(10);
+                hapus.setString(1, nama);
+                hapus.executeUpdate();
+            }
+            try (PreparedStatement q = koneksi.prepareStatement(
+                    "insert into rsudsy_super_admin_grup(nama_grup,ip_awal,ip_akhir) values(?,?,?)")) {
+                q.setQueryTimeout(10);
+                q.setString(1, nama);
+                q.setString(2, awal);
+                q.setString(3, akhir);
+                q.executeUpdate();
+            }
+        } catch (Exception exception) {
+            JOptionPane.showMessageDialog(this, "Gagal menyimpan grup: " + exception.getMessage(),
+                    "Grup IP", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /** Menghapus definisi grup berdasarkan namanya. */
+    private void hapusGrup(String nama) {
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "delete from rsudsy_super_admin_grup where nama_grup=?")) {
+            q.setQueryTimeout(10);
+            q.setString(1, nama);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            JOptionPane.showMessageDialog(this, "Gagal menghapus grup: " + exception.getMessage(),
+                    "Grup IP", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /** Definisi satu grup: nama beserta rentang alamat IP-nya. */
+    private static final class GrupIP {
+        final String nama;
+        final String ipAwal;
+        final String ipAkhir;
+
+        GrupIP(String nama, String ipAwal, String ipAkhir) {
+            this.nama = nama == null ? "" : nama;
+            this.ipAwal = ipAwal == null ? "" : ipAwal;
+            this.ipAkhir = ipAkhir == null ? "" : ipAkhir;
+        }
+    }
+
     private int cariBarisDevice(String device) {
         for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
             if (device.equals(String.valueOf(tabMode.getValueAt(baris, KOLOM_DEVICE)))) {
@@ -687,11 +1159,13 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         private final JButton btnCek = new TombolBulat("Cek", new Color(0xDBEAFE), new Color(0x1E40AF), new Color(0x93C5FD));
         private final JButton btnTerminal = new TombolBulat("Terminal", new Color(0xDCFCE7), new Color(0x166534), new Color(0x86EFAC));
         private final JButton btnSpesifikasi = new TombolBulat("Spesifikasi", new Color(0xF1F5F9), new Color(0x334155), new Color(0xCBD5E1));
+        private final JButton btnGrup = new TombolBulat("Grup", new Color(0xFCE7F3), new Color(0x9D174D), new Color(0xF9A8D4));
+        private final JButton btnNama = new TombolBulat("Device", new Color(0xEDE9FE), new Color(0x5B21B6), new Color(0xC4B5FD));
 
         PanelAksi() {
             setLayout(new FlowLayout(FlowLayout.CENTER, 4, 5));
             setOpaque(true);
-            for (JButton tombol : new JButton[]{btnRestart, btnReupdate, btnTutup, btnCek, btnTerminal, btnSpesifikasi}) {
+            for (JButton tombol : new JButton[]{btnRestart, btnReupdate, btnTutup, btnCek, btnTerminal, btnSpesifikasi, btnGrup, btnNama}) {
                 tombol.setFont(F_TOMBOL_KECIL);
                 tombol.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
                 add(tombol);

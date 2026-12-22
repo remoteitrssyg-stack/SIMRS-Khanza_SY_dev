@@ -12,7 +12,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.Locale;
-import java.util.Properties;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
@@ -28,6 +27,13 @@ import javax.swing.Timer;
  */
 public final class SuperAdminClient {
     private static final int INTERVAL_MILLIS = 5000;
+    /**
+     * Kode klien proses ini. Dipakai oleh shutdown hook untuk menghapus baris
+     * heartbeat saat aplikasi ditutup (termasuk lewat tombol X), supaya PC yang
+     * sudah dimatikan tidak lagi terbaca "Terhubung" di dashboard.
+     */
+    private static volatile String kodeKlienKeluar;
+    private static volatile boolean hookKeluarTerpasang;
     private final String kodeKlien;
     private final String deviceId;
     private final Timer timer;
@@ -50,8 +56,38 @@ public final class SuperAdminClient {
     public SuperAdminClient(String deviceId) {
         this.deviceId = deviceId == null ? "" : deviceId;
         this.kodeKlien = this.deviceId + "-" + ProcessHandle.current().pid();
+        kodeKlienKeluar = this.kodeKlien;
+        pasangHookKeluar();
         this.timer = new Timer(INTERVAL_MILLIS, event -> siklus());
         this.timer.setCoalesce(true);
+    }
+
+    /**
+     * Memasang satu shutdown hook per proses. Hook ini menghapus baris heartbeat
+     * instance ini dari tabel saat JVM berhenti, apa pun cara keluarnya (tombol X,
+     * tombol tutup, restart, atau pembaruan ulang).
+     */
+    private static void pasangHookKeluar() {
+        if (hookKeluarTerpasang) {
+            return;
+        }
+        hookKeluarTerpasang = true;
+        Runtime.getRuntime().addShutdownHook(new Thread(SuperAdminClient::hapusBarisSaatKeluar, "hapus-super-admin"));
+    }
+
+    private static void hapusBarisSaatKeluar() {
+        String kode = kodeKlienKeluar;
+        if (kode == null || kode.isEmpty()) {
+            return;
+        }
+        try (Connection c = koneksiDB.condbPengamanLogin();
+             PreparedStatement q = c.prepareStatement("delete from rsudsy_super_admin where kode_klien=?")) {
+            q.setQueryTimeout(3);
+            q.setString(1, kode);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Diamkan; dashboard tetap memakai batas waktu heartbeat sebagai cadangan.
+        }
     }
 
     /** Mulai heartbeat untuk user yang baru login. */
@@ -105,6 +141,7 @@ public final class SuperAdminClient {
                 String perintah = "";
                 try (Connection c = koneksiDB.condbPengamanLogin()) {
                     pastikanTabel(c);
+                    daftarkanDevice(c);
                     try (PreparedStatement q = c.prepareStatement(
                             "insert into rsudsy_super_admin (kode_klien,device_id,nama_pc,alamat_ip,user_windows,username,versi,os_windows,ram,prosesor,port_terminal,waktu_aktif,perintah) "
                           + "values (?,?,?,?,?,?,?,?,?,?,?,current_timestamp,'') "
@@ -194,6 +231,46 @@ public final class SuperAdminClient {
         tambahKolomBilaHilang(c, "ram", "varchar(30) default null");
         tambahKolomBilaHilang(c, "prosesor", "varchar(150) default null");
         tambahKolomBilaHilang(c, "port_terminal", "int not null default 0");
+        // Tabel pendaftaran device permanen: identitas device + nama device yang
+        // dapat diubah Super Admin. Berbeda dengan rsudsy_super_admin (heartbeat)
+        // yang barisnya rutin dihapus agar database tidak menumpuk.
+        try (PreparedStatement q = c.prepareStatement(
+                "create table if not exists rsudsy_super_admin_device ("
+              + "device_id varchar(64) not null primary key,"
+              + "nama_device varchar(100) default null,"
+              + "nama_pc varchar(100) default null,"
+              + "alamat_ip varchar(45) default null,"
+              + "waktu_daftar datetime default null,"
+              + "waktu_terakhir datetime default null)")) {
+            q.setQueryTimeout(5);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Abaikan bila akun tidak berhak membuat tabel.
+        }
+    }
+
+    /**
+     * Menyimpan identitas device pada tabel pendaftaran permanen. Nama device
+     * hanya diisi saat baris pertama dibuat, sehingga nama kustom yang diubah
+     * Super Admin pada dashboard tidak tertimpa oleh heartbeat berikutnya.
+     */
+    private void daftarkanDevice(Connection c) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "insert into rsudsy_super_admin_device (device_id,nama_device,nama_pc,alamat_ip,waktu_daftar,waktu_terakhir) "
+              + "values (?,?,?,?,current_timestamp,current_timestamp) "
+              + "on duplicate key update nama_pc=values(nama_pc),alamat_ip=values(alamat_ip),waktu_terakhir=values(waktu_terakhir)")) {
+            q.setQueryTimeout(5);
+            q.setString(1, deviceId);
+            q.setString(2, namaPc);
+            q.setString(3, namaPc);
+            q.setString(4, alamatIp);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Tabel device mungkin belum ada pada pemasangan lama; abaikan.
+        }
     }
 
     /** Menambah satu kolom pada tabel bila kolom tersebut belum ada (untuk tabel yang sudah terpasang). */
@@ -220,13 +297,16 @@ public final class SuperAdminClient {
         }
     }
 
-    /** Membaca nomor versi Khanza dari setting/version.xml pada PC ini. */
+    /**
+     * Membaca nomor versi Khanza lokal dari settingupdate/localversion.txt pada PC ini.
+     * Versi inilah yang dipakai mekanisme pembaruan bawaan (dibandingkan dengan versi
+     * server), sehingga dashboard menampilkan versi lokal yang sebenarnya.
+     */
     private static String bacaVersi() {
-        try (FileInputStream berkas = new FileInputStream("setting/version.xml")) {
-            Properties properti = new Properties();
-            properti.loadFromXML(berkas);
-            String nilai = properti.getProperty("VERSION");
-            return nilai == null ? "" : nilai.trim();
+        try (BufferedReader baca = new BufferedReader(
+                new InputStreamReader(new FileInputStream("settingupdate/localversion.txt")))) {
+            String baris = baca.readLine();
+            return baris == null ? "" : baris.trim();
         } catch (Exception exception) {
             return "";
         }
