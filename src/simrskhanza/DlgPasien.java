@@ -509,6 +509,7 @@ public class DlgPasien extends javax.swing.JDialog {
         } 
         
         muatPengaturanUrutanRM();
+        terapkanHakAksesUrutanRM();
         
         penjab.addWindowListener(new WindowListener() {
             @Override
@@ -6769,8 +6770,13 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
             TNo.setBackground(new Color(245,250,240));  
             autoNomor();
         }else if(ChkRM.isSelected()==false){
-            TNo.setEditable(true);
-            TNo.setBackground(new Color(250,255,245));
+            if(akses.getadmin()==true){
+                TNo.setEditable(true);
+                TNo.setBackground(new Color(250,255,245));
+            }else{
+                // Hanya admin yang boleh mematikan auto-urut No.RM.
+                ChkRM.setSelected(true);
+            }
         }
     }//GEN-LAST:event_ChkRMItemStateChanged
 
@@ -9681,6 +9687,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
         KdKab.setText("");
         KdKec.setText("");
         KdKel.setText("");
+        terapkanHakAksesUrutanRM();
         autoNomor();
         TNm.requestFocus();
     }
@@ -10092,6 +10099,19 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
         tahun=Sequel.cariIsi("select tahun from set_urut_no_rkm_medis");
         bulan=Sequel.cariIsi("select bulan from set_urut_no_rkm_medis");
         posisitahun=Sequel.cariIsi("select posisi_tahun_bulan from set_urut_no_rkm_medis");
+    }
+
+    // Membatasi agar auto-urut No.RM hanya dapat dimatikan (uncheck ChkRM) oleh user level admin.
+    // Bagi user non-admin, ceklis dikunci dalam keadaan tercentang dan kolom No.RM tidak dapat diubah.
+    private void terapkanHakAksesUrutanRM() {
+        if(akses.getadmin()==true){
+            ChkRM.setEnabled(true);
+        }else{
+            ChkRM.setSelected(true);
+            ChkRM.setEnabled(false);
+            TNo.setEditable(false);
+            TNo.setBackground(new Color(245,250,240));
+        }
     }
     
     // Menyusun No.RM lengkap (dengan token tahun/bulan) dari 6 digit sequence.

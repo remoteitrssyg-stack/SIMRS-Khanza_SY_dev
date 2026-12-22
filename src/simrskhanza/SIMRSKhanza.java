@@ -31,6 +31,10 @@ public class SIMRSKhanza {
     private static volatile File deferredScript = null;
 
     public static void main(String[] args) {
+        // Aktifkan pemantauan konsol sejak aplikasi dibuka (sebelum login) agar
+        // Super Administrator dapat melihat terminal Java secara real time.
+        superadmin.TerminalBroadcaster.start();
+
         CountDownLatch latch = new CountDownLatch(1);
 
         // Inisialisasi Form Pembaruan di Event Dispatch Thread dan tunggu hingga selesai

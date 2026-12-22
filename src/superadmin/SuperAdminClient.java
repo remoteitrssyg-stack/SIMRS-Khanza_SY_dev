@@ -1,0 +1,376 @@
+package superadmin;
+
+import fungsi.koneksiDB;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileWriter;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Locale;
+import java.util.Properties;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+
+/**
+ * Klien pemantau Super Administrator.
+ *
+ * Tiap instansi SIMRS yang sedang login akan:
+ *  - menulis identitas PC (nama, IP) + user aktif ke tabel rsudsy_super_admin (heartbeat),
+ *  - membaca perintah RESTART / TUTUP yang ditujukan untuk PC ini, lalu menjalankannya.
+ *
+ * Dipakai oleh frmUtama saat sesi login mulai/berakhir.
+ */
+public final class SuperAdminClient {
+    private static final int INTERVAL_MILLIS = 5000;
+    private final String kodeKlien;
+    private final String deviceId;
+    private final Timer timer;
+    private SwingWorker<Void, Void> worker;
+    private String namaPc = "";
+    private String alamatIp = "";
+    private String userWindows = "";
+    private String versi = "";
+    private String osWindows = "";
+    private String ram = "";
+    private String prosesor = "";
+    private volatile boolean spesifikasiSiap;
+    private volatile String username = "";
+    private volatile boolean aktif;
+
+    /**
+     * @param deviceId identitas komputer (tanpa PID). Nomor proses ditambahkan
+     *                 otomatis agar tiap instance SIMRS di satu PC tetap unik.
+     */
+    public SuperAdminClient(String deviceId) {
+        this.deviceId = deviceId == null ? "" : deviceId;
+        this.kodeKlien = this.deviceId + "-" + ProcessHandle.current().pid();
+        this.timer = new Timer(INTERVAL_MILLIS, event -> siklus());
+        this.timer.setCoalesce(true);
+    }
+
+    /** Mulai heartbeat untuk user yang baru login. */
+    public void start(String user) {
+        this.username = user == null ? "" : user;
+        this.userWindows = System.getProperty("user.name", "");
+        this.versi = bacaVersi();
+        try {
+            InetAddress inetAddress = InetAddress.getLocalHost();
+            this.namaPc = inetAddress.getHostName();
+            this.alamatIp = inetAddress.getHostAddress();
+        } catch (Exception exception) {
+            this.namaPc = "";
+            this.alamatIp = "";
+        }
+        aktif = true;
+        timer.start();
+        siklus();
+    }
+
+    /** Hentikan heartbeat dan hapus baris agar PC langsung hilang dari dashboard. */
+    public void stop() {
+        aktif = false;
+        timer.stop();
+        username = "";
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                try (Connection c = koneksiDB.condbPengamanLogin();
+                     PreparedStatement q = c.prepareStatement("delete from rsudsy_super_admin where kode_klien=?")) {
+                    q.setQueryTimeout(5);
+                    q.setString(1, kodeKlien);
+                    q.executeUpdate();
+                } catch (Exception exception) {
+                    // Dashboard tetap memfilter berdasarkan waktu_aktif bila baris tidak terhapus.
+                }
+                return null;
+            }
+        }.execute();
+    }
+
+    private void siklus() {
+        if (!aktif || worker != null || username.isEmpty()) {
+            return;
+        }
+        worker = new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                if (!spesifikasiSiap) {
+                    bacaSpesifikasi();
+                    spesifikasiSiap = true;
+                }
+                String perintah = "";
+                try (Connection c = koneksiDB.condbPengamanLogin()) {
+                    pastikanTabel(c);
+                    try (PreparedStatement q = c.prepareStatement(
+                            "insert into rsudsy_super_admin (kode_klien,device_id,nama_pc,alamat_ip,user_windows,username,versi,os_windows,ram,prosesor,port_terminal,waktu_aktif,perintah) "
+                          + "values (?,?,?,?,?,?,?,?,?,?,?,current_timestamp,'') "
+                          + "on duplicate key update device_id=values(device_id),nama_pc=values(nama_pc),alamat_ip=values(alamat_ip),"
+                          + "user_windows=values(user_windows),username=values(username),versi=values(versi),"
+                          + "os_windows=values(os_windows),ram=values(ram),prosesor=values(prosesor),"
+                          + "port_terminal=values(port_terminal),waktu_aktif=values(waktu_aktif)")) {
+                        q.setQueryTimeout(5);
+                        q.setString(1, kodeKlien);
+                        q.setString(2, deviceId);
+                        q.setString(3, namaPc);
+                        q.setString(4, alamatIp);
+                        q.setString(5, userWindows);
+                        q.setString(6, username);
+                        q.setString(7, versi);
+                        q.setString(8, osWindows);
+                        q.setString(9, ram);
+                        q.setString(10, prosesor);
+                        q.setInt(11, TerminalBroadcaster.getPort());
+                        q.executeUpdate();
+                    }
+                    try (PreparedStatement q = c.prepareStatement(
+                            "select perintah from rsudsy_super_admin where kode_klien=?")) {
+                        q.setQueryTimeout(5);
+                        q.setString(1, kodeKlien);
+                        try (ResultSet row = q.executeQuery()) {
+                            if (row.next()) {
+                                String nilai = row.getString(1);
+                                if (nilai != null) perintah = nilai.trim();
+                            }
+                        }
+                    }
+                    if ("RESTART".equals(perintah) || "TUTUP".equals(perintah) || "REUPDATE".equals(perintah)) {
+                        try (PreparedStatement q = c.prepareStatement(
+                                "update rsudsy_super_admin set perintah='' where kode_klien=? and perintah=?")) {
+                            q.setQueryTimeout(5);
+                            q.setString(1, kodeKlien);
+                            q.setString(2, perintah);
+                            q.executeUpdate();
+                        }
+                    }
+                } catch (Exception exception) {
+                    return null; // Diamkan; akan dicoba lagi pada siklus berikutnya.
+                }
+                if ("RESTART".equals(perintah)) {
+                    SwingUtilities.invokeLater(SuperAdminClient::restartAplikasi);
+                } else if ("TUTUP".equals(perintah)) {
+                    SwingUtilities.invokeLater(SuperAdminClient::tutupAplikasi);
+                } else if ("REUPDATE".equals(perintah)) {
+                    SwingUtilities.invokeLater(SuperAdminClient::reupdateAplikasi);
+                }
+                return null;
+            }
+            @Override protected void done() {
+                worker = null;
+            }
+        };
+        worker.execute();
+    }
+
+    /** Membuat tabel bila belum ada, lalu menambah kolom baru pada tabel lama (tanpa menghapus data). */
+    private static void pastikanTabel(Connection c) {
+        try (PreparedStatement q = c.prepareStatement(
+                "create table if not exists rsudsy_super_admin ("
+              + "kode_klien varchar(64) not null primary key,"
+              + "device_id varchar(64) default null,"
+              + "nama_pc varchar(100) default null,"
+              + "alamat_ip varchar(45) default null,"
+              + "user_windows varchar(100) default null,"
+              + "username varchar(100) default null,"
+              + "versi varchar(30) default null,"
+              + "os_windows varchar(150) default null,"
+              + "ram varchar(30) default null,"
+              + "prosesor varchar(150) default null,"
+              + "port_terminal int not null default 0,"
+              + "waktu_aktif datetime default null,"
+              + "perintah varchar(20) not null default '')")) {
+            q.setQueryTimeout(5);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Abaikan bila akun tidak berhak membuat tabel; tabel diharapkan dibuat oleh SQL pemasangan.
+        }
+        tambahKolomBilaHilang(c, "device_id", "varchar(64) default null");
+        tambahKolomBilaHilang(c, "user_windows", "varchar(100) default null");
+        tambahKolomBilaHilang(c, "versi", "varchar(30) default null");
+        tambahKolomBilaHilang(c, "os_windows", "varchar(150) default null");
+        tambahKolomBilaHilang(c, "ram", "varchar(30) default null");
+        tambahKolomBilaHilang(c, "prosesor", "varchar(150) default null");
+        tambahKolomBilaHilang(c, "port_terminal", "int not null default 0");
+    }
+
+    /** Menambah satu kolom pada tabel bila kolom tersebut belum ada (untuk tabel yang sudah terpasang). */
+    private static void tambahKolomBilaHilang(Connection c, String namaKolom, String definisi) {
+        try (PreparedStatement q = c.prepareStatement(
+                "select count(*) from information_schema.columns "
+              + "where table_schema=database() and table_name='rsudsy_super_admin' and column_name=?")) {
+            q.setQueryTimeout(5);
+            q.setString(1, namaKolom);
+            try (ResultSet row = q.executeQuery()) {
+                if (row.next() && row.getInt(1) > 0) {
+                    return;
+                }
+            }
+        } catch (Exception exception) {
+            return;
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "alter table rsudsy_super_admin add column " + namaKolom + " " + definisi)) {
+            q.setQueryTimeout(5);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Abaikan bila kolom sudah ada / akun tidak berhak mengubah struktur.
+        }
+    }
+
+    /** Membaca nomor versi Khanza dari setting/version.xml pada PC ini. */
+    private static String bacaVersi() {
+        try (FileInputStream berkas = new FileInputStream("setting/version.xml")) {
+            Properties properti = new Properties();
+            properti.loadFromXML(berkas);
+            String nilai = properti.getProperty("VERSION");
+            return nilai == null ? "" : nilai.trim();
+        } catch (Exception exception) {
+            return "";
+        }
+    }
+
+    /** Mengumpulkan spesifikasi perangkat user: versi Windows, RAM, dan prosesor. */
+    private void bacaSpesifikasi() {
+        // Versi Windows yang mudah dibaca (diambil dari registri), dengan cadangan properti sistem.
+        String produk = bacaReg("HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "ProductName");
+        String rilis = bacaReg("HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "DisplayVersion");
+        if (rilis == null || rilis.trim().isEmpty()) {
+            rilis = bacaReg("HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "ReleaseId");
+        }
+        if (produk == null || produk.trim().isEmpty()) {
+            produk = System.getProperty("os.name", "") + " " + System.getProperty("os.version", "");
+        }
+        StringBuilder windows = new StringBuilder(produk.trim());
+        if (rilis != null && !rilis.trim().isEmpty()) {
+            windows.append(" (").append(rilis.trim()).append(')');
+        }
+        this.osWindows = potong(windows.toString().trim(), 150);
+
+        // Prosesor.
+        String cpu = bacaReg("HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString");
+        if (cpu == null || cpu.trim().isEmpty()) {
+            cpu = System.getenv("PROCESSOR_IDENTIFIER");
+        }
+        this.prosesor = potong(cpu == null ? "" : cpu.trim(), 150);
+
+        // RAM total.
+        this.ram = formatRam(bacaRamTotal());
+    }
+
+    /** Menjalankan perintah "reg query" untuk membaca satu nilai registri Windows. */
+    private static String bacaReg(String kunci, String nilai) {
+        BufferedReader baca = null;
+        try {
+            Process proses = new ProcessBuilder("reg", "query", kunci, "/v", nilai)
+                    .redirectErrorStream(true).start();
+            baca = new BufferedReader(new InputStreamReader(proses.getInputStream()));
+            String baris;
+            while ((baris = baca.readLine()) != null) {
+                int posisi = baris.indexOf("REG_SZ");
+                if (posisi >= 0) {
+                    return baris.substring(posisi + "REG_SZ".length()).trim();
+                }
+            }
+        } catch (Exception exception) {
+            return null;
+        } finally {
+            if (baca != null) {
+                try {
+                    baca.close();
+                } catch (Exception exception) {
+                    // Abaikan.
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Membaca total RAM fisik lewat MXBean (tanpa ketergantungan pustaka tambahan). */
+    private static long bacaRamTotal() {
+        try {
+            Object bean = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+            for (String nama : new String[]{"getTotalPhysicalMemorySize", "getTotalMemorySize"}) {
+                try {
+                    java.lang.reflect.Method metode = bean.getClass().getMethod(nama);
+                    Object nilai = metode.invoke(bean);
+                    if (nilai instanceof Number) {
+                        return ((Number) nilai).longValue();
+                    }
+                } catch (NoSuchMethodException diabaikan) {
+                    // Coba metode berikutnya.
+                }
+            }
+        } catch (Exception exception) {
+            // Abaikan.
+        }
+        return 0L;
+    }
+
+    private static String formatRam(long byteTotal) {
+        if (byteTotal <= 0) {
+            return "";
+        }
+        return String.format(Locale.US, "%.1f GB", byteTotal / 1073741824.0);
+    }
+
+    private static String potong(String teks, int maks) {
+        if (teks == null) {
+            return "";
+        }
+        return teks.length() <= maks ? teks : teks.substring(0, maks);
+    }
+
+    /** Membuka ulang aplikasi memakai JAR yang sama, lalu menutup proses ini. */
+    public static void restartAplikasi() {
+        try {
+            File jarFile = new File(SuperAdminClient.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (jarFile.isFile()) {
+                String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+                ProcessBuilder pb = new ProcessBuilder(javaBin, "-jar", jarFile.getAbsolutePath());
+                pb.directory(new File(System.getProperty("user.dir")));
+                pb.inheritIO();
+                pb.start();
+            }
+        } catch (Exception exception) {
+            System.out.println("Gagal menjalankan ulang aplikasi: " + exception.getMessage());
+        }
+        System.exit(0);
+    }
+
+    /** Menutup aplikasi tanpa membuka ulang. */
+    public static void tutupAplikasi() {
+        System.exit(0);
+    }
+
+    /**
+     * Memaksa pembaruan ulang SIMRS pada PC ini.
+     *
+     * Caranya: menurunkan versi lokal di settingupdate/localversion.txt ke versi
+     * paling awal ("0.0"), lalu menutup aplikasi. Saat aplikasi dibuka kembali,
+     * mekanisme pembaruan bawaan akan melihat versi lokal berbeda dengan versi
+     * server dan otomatis mengunduh serta memasang pembaruan terbaru.
+     */
+    public static void reupdateAplikasi() {
+        File folder = new File("settingupdate");
+        try {
+            if (!folder.exists()) {
+                folder.mkdirs();
+            }
+            // Buang berkas versi sementara agar tidak menimpa nilai versi baru.
+            File sementara = new File(folder, "localversion.new");
+            if (sementara.exists()) {
+                sementara.delete();
+            }
+            try (BufferedWriter tulis = new BufferedWriter(new FileWriter(new File(folder, "localversion.txt")))) {
+                tulis.write("0.0");
+            }
+            System.out.println("Versi lokal diturunkan ke 0.0; pembaruan akan berjalan saat aplikasi dibuka kembali.");
+        } catch (Exception exception) {
+            System.out.println("Gagal menyiapkan pembaruan ulang: " + exception.getMessage());
+        }
+        System.exit(0);
+    }
+}

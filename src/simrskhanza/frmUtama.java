@@ -24,6 +24,8 @@ import fungsi.cacheigd2;
 import fungsi.cachekasirralan;
 import fungsi.cachekamarinap;
 import fungsi.cacheregistrasi;
+import superadmin.DlgSuperAdmin;
+import superadmin.SuperAdminClient;
 
 import java.awt.Component;
 
@@ -1388,6 +1390,7 @@ public class frmUtama extends javax.swing.JFrame {
     private final LoginCaptchaPanel captchaLoginAwal = new LoginCaptchaPanel();
     private String akunSesi = "";
     private boolean sesiAdmin;
+    private SuperAdminClient klienSuperAdmin;
     private javax.swing.Timer timerKunciLogin;
     private String teksBantuanLogin;
     private void mulaiRotasiWallpaperDariJar() {
@@ -1818,6 +1821,12 @@ public class frmUtama extends javax.swing.JFrame {
         menuUtamaSudahLogin = sudahLogin;
         if (!sudahLogin) {
             for (Component komponen : panelKiri.getComponents()) {
+                // Tombol Tim IT dikelola khusus lewat hak akses admin, jadi
+                // tidak ikut disimpan/dipulihkan agar tidak tertimpa nilai lama.
+                if (komponen == BtnToolTimIT) {
+                    komponen.setVisible(false);
+                    continue;
+                }
                 // Panggilan berulang selama login tidak menimpa state asli.
                 if (!visibilitasMenuSebelumLogin.containsKey(komponen)) {
                     visibilitasMenuSebelumLogin.put(komponen, komponen.isVisible());
@@ -1830,6 +1839,9 @@ public class frmUtama extends javax.swing.JFrame {
         } else {
             for (java.util.Map.Entry<Component, Boolean> item
                     : visibilitasMenuSebelumLogin.entrySet()) {
+                if (item.getKey() == BtnToolTimIT) {
+                    continue;
+                }
                 item.getKey().setVisible(item.getValue());
             }
             visibilitasMenuSebelumLogin.clear();
@@ -9768,6 +9780,8 @@ public class frmUtama extends javax.swing.JFrame {
         });
         panelKiri.add(BtnClose1);
 
+        buatTombolTimIT();
+
         jSeparator7.setForeground(new java.awt.Color(0, 0, 0));
         jSeparator7.setOrientation(javax.swing.SwingConstants.VERTICAL);
         jSeparator7.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(153, 153, 153)));
@@ -10874,6 +10888,33 @@ public class frmUtama extends javax.swing.JFrame {
         try { cacheregistrasi.reset(); } catch (Exception e) { System.out.println("cacheregistrasi.reset(): "+e); }
     }
 
+    /** Memulai klien super admin agar PC/user ini tampil di dashboard dan siap menerima perintah. */
+    private void jalankanKlienSuperAdmin(String user) {
+        hentikanKlienSuperAdmin();
+        try {
+            String perangkat;
+            try {
+                perangkat = fungsi.LoginDeviceIdentity.getId();
+            } catch (Exception exception) {
+                perangkat = "simrs";
+            }
+            String deviceId = perangkat.length() > 40 ? perangkat.substring(0, 40) : perangkat;
+            klienSuperAdmin = new SuperAdminClient(deviceId);
+            klienSuperAdmin.start(user);
+        } catch (Exception exception) {
+            klienSuperAdmin = null;
+            System.out.println("Klien super admin tidak aktif: " + exception.getMessage());
+        }
+    }
+
+    /** Menghentikan klien super admin dan menghapus baris PC ini dari dashboard. */
+    private void hentikanKlienSuperAdmin() {
+        if (klienSuperAdmin != null) {
+            try { klienSuperAdmin.stop(); } catch (Exception exception) { }
+            klienSuperAdmin = null;
+        }
+    }
+
     private void BtnLogActionPerformed(java.awt.event.ActionEvent evt) {                                       
     FlayMenu.setVisible(false);
 
@@ -10881,6 +10922,7 @@ public class frmUtama extends javax.swing.JFrame {
         case "Log Out":
             batalkanPemeriksaanLogin();
             pemantauSesi.stop(true);
+            hentikanKlienSuperAdmin();
             akunSesi = "";
             sesiAdmin = false;
             // --- MATIKAN POLLING + RESET TOMBOL NOTIF ---
@@ -17631,6 +17673,7 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             pemantauSesi.start(tiket);
             kunciSesi.start();
             resetCacheSubmenu();
+            jalankanKlienSuperAdmin(user);
         } catch (RuntimeException failure) {
             LoginFailureDiagnostics.log(failure);
             pemantauSesi.discard(tiket);
@@ -17795,6 +17838,8 @@ private void setAdminAccess() {
     BtnToolReg.setEnabled(true);
     BtnToolKamnap.setEnabled(true);
     BtnToolKasir.setEnabled(true);
+    BtnToolTimIT.setVisible(true);
+    panelKiri.revalidate();
     btnToolIGD.setEnabled(true);
     btnToolIGD2.setEnabled(true);
     btnPermintaanLab.setEnabled(true);
@@ -17831,6 +17876,8 @@ private void setUserAccess() {
 
     MnGantiPassword.setEnabled(true);
     MnPengajuanCutiPegawai.setEnabled(true);
+    BtnToolTimIT.setVisible(false);
+    panelKiri.revalidate();
     BtnToolReg.setEnabled(akses.getregistrasi());
     BtnToolKamnap.setEnabled(akses.getkamar_inap() || akses.getbilling_ranap() || akses.gettindakan_ranap());
     BtnToolKasir.setEnabled(akses.getkasir_ralan() || akses.getbilling_ralan());
@@ -17870,6 +17917,8 @@ private javax.swing.ImageIcon getUserIcon(String nik) {
 
 // Method untuk mereset field login
 private void resetLoginFields() {
+    BtnToolTimIT.setVisible(false);
+    panelKiri.revalidate();
     BtnToolReg.setEnabled(false);
     BtnToolKamnap.setEnabled(false);
     BtnToolKasir.setEnabled(false);
@@ -18944,6 +18993,52 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         user.setSize(PanelUtama.getWidth(),PanelUtama.getHeight());
         user.setLocationRelativeTo(PanelUtama);
         user.setVisible(true);
+        DlgHome.dispose();
+        this.setCursor(Cursor.getDefaultCursor());
+    }
+    
+    private void buatTombolTimIT() {
+        BtnToolTimIT = new widget.ButtonBig();
+        BtnToolTimIT.setBackground(new java.awt.Color(240, 240, 240));
+        BtnToolTimIT.setBorder(null);
+        BtnToolTimIT.setForeground(new java.awt.Color(0, 0, 0));
+        BtnToolTimIT.setIcon(new javax.swing.ImageIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/local_network.png")).getImage().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH)));
+        BtnToolTimIT.setMnemonic('T');
+        BtnToolTimIT.setText("Tim IT");
+        BtnToolTimIT.setToolTipText("Super Administrator");
+        BtnToolTimIT.setFocusable(false);
+        BtnToolTimIT.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        BtnToolTimIT.setIconTextGap(8);
+        BtnToolTimIT.setInheritsPopupMenu(true);
+        BtnToolTimIT.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        BtnToolTimIT.setName("BtnToolTimIT");
+        BtnToolTimIT.setPreferredSize(new java.awt.Dimension(95, 27));
+        BtnToolTimIT.setRolloverIcon(new javax.swing.ImageIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/local_network.png")).getImage().getScaledInstance(18, 18, java.awt.Image.SCALE_SMOOTH)));
+        BtnToolTimIT.setVisible(false);
+        BtnToolTimIT.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                BtnToolTimITActionPerformed(evt);
+            }
+        });
+        panelKiri.add(BtnToolTimIT);
+    }
+
+    private void BtnToolTimITActionPerformed(java.awt.event.ActionEvent evt) {
+        isTutup();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        DlgSuperAdmin superAdmin=new DlgSuperAdmin(this,false);
+        superAdmin.setLocationRelativeTo(PanelUtama);
+        superAdmin.setVisible(true);
+        DlgHome.dispose();
+        this.setCursor(Cursor.getDefaultCursor());
+    }
+    
+    private void btnSuperAdminActionPerformed(java.awt.event.ActionEvent evt) {
+        isTutup();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        DlgSuperAdmin superAdmin=new DlgSuperAdmin(this,false);
+        superAdmin.setLocationRelativeTo(PanelUtama);
+        superAdmin.setVisible(true);
         DlgHome.dispose();
         this.setCursor(Cursor.getDefaultCursor());
     }
@@ -25607,6 +25702,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
     private widget.ButtonBig BtnToolKamnap;
     private widget.ButtonBig BtnToolKasir;
     private widget.ButtonBig BtnToolReg;
+    private widget.ButtonBig BtnToolTimIT;
     private widget.CekBox ChkInput;
     private javax.swing.JDialog DlgHome;
     private javax.swing.JDialog DlgLogin;
@@ -26205,7 +26301,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             btnGrafikBidangPegawai,btnGrafikDepartemenPegawai,btnGrafikPendidikanPegawai,btnGrafikStatusWPPegawai,btnGrafikStatusKerjaPegawai,
             btnGrafikStatusPulangRanap,btnKIPPasienRanap,btnKIPPasienRalan,btnMappingDokterDPJPVClaim,btnMasterTriaseSkala1,btnMasterTriaseSkala2,
             btnMasterTriaseSkala3,btnMasterTriaseSkala4,btnMasterTriaseSkala5,btnMasterTriasePemeriksaan,btnMasterTriaseMacamKasus,btnDataTriaseIGD,
-            btnRekapPermintaanDiet,btnDaftarPasienRanap,btnDaftarPasienRanapTNI,btnfee_visit_dokter,btnUser,btnPengajuanAsetInventaris,btnGrafikItemApotekPerJenis,
+            btnRekapPermintaanDiet,btnDaftarPasienRanap,btnDaftarPasienRanapTNI,btnfee_visit_dokter,btnUser,btnSuperAdmin,btnPengajuanAsetInventaris,btnGrafikItemApotekPerJenis,
             btnGrafikItemApotekPerKategori,btnGrafikItemApotekPerGolongan,btnGrafikItemApotekPerIndustriFarmasi,btn10BesarObatPoli,btnGrafikPengajuanAsetUrgensi,
             btnGrafikPengajuanAsetStatus,btnGrafikPengajuanAsetDepartemen,btnRekapPengajuanAsetDepartemen,btnGrafikKelompokJabatanPegawai,
             btnGrafikRisikoKerjaPegawai,btnGrafikEmergencyIndexPegawai,btnGrafikInventarisRuang,btnHarianHAIs2,btnGrafikInventarisJenis,btnResumePasien,
@@ -26591,6 +26687,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
                 Panelmenu.add(btnPerkiraanBiayaRanap);
                 jmlmenu++;
             }
+
         }else if(cmbMenu.getSelectedIndex()==1){ 
             jmlmenu=0;
             if(akses.getbarcoderalan()==true){
@@ -28878,6 +28975,8 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
                 Panelmenu.add(btnLabaRugi);
                 jmlmenu++;
             }                               
+
+
 
         }else if(cmbMenu.getSelectedIndex()==11){ 
             jmlmenu=0;
@@ -31810,6 +31909,11 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
 
             if(akses.getuser()==true){
                 Panelmenu.add(btnUser);
+                jmlmenu++;
+            }
+
+            if(akses.getadmin()==true){
+                Panelmenu.add(btnSuperAdmin);
                 jmlmenu++;
             }
 
@@ -37265,6 +37369,11 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
 
         if(akses.getuser()==true){
             Panelmenu.add(btnUser);
+            jmlmenu++;
+        }
+
+        if(akses.getadmin()==true){
+            Panelmenu.add(btnSuperAdmin);
             jmlmenu++;
         }
 
@@ -44861,6 +44970,13 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             }                
         }
 
+        if(akses.getadmin()==true){
+            if(btnSuperAdmin.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
+                Panelmenu.add(btnSuperAdmin);
+                jmlmenu++;
+            }                
+        }
+
         if(akses.gettracer_login()==true){
             if(btnTracker.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
                 Panelmenu.add(btnTracker);
@@ -45763,6 +45879,16 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         btnUser.setName("btnUser"); 
         btnUser.setPreferredSize(new java.awt.Dimension(200, 90));
         btnUser.addActionListener(this::btnUserActionPerformed);
+        
+        btnSuperAdmin = new widget.ButtonBig();
+        btnSuperAdmin.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/1360484978_application-pgp-signature.png"))); 
+        btnSuperAdmin.setText("Super Administrator");
+        btnSuperAdmin.setIconTextGap(0);
+        btnSuperAdmin.setName("btnSuperAdmin"); 
+        btnSuperAdmin.setPreferredSize(new java.awt.Dimension(200, 90));
+        btnSuperAdmin.addActionListener(this::btnSuperAdminActionPerformed);
+        
+
         
         btnPengajuanAsetInventaris = new widget.ButtonBig();
         btnPengajuanAsetInventaris.setIcon(new javax.swing.ImageIcon(getClass().getResource("/48x48/iconfinder_reports_49615.png"))); 
