@@ -7,10 +7,13 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStreamReader;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.Enumeration;
 import java.util.Locale;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -95,17 +98,100 @@ public final class SuperAdminClient {
         this.username = user == null ? "" : user;
         this.userWindows = System.getProperty("user.name", "");
         this.versi = bacaVersi();
-        try {
-            InetAddress inetAddress = InetAddress.getLocalHost();
-            this.namaPc = inetAddress.getHostName();
-            this.alamatIp = inetAddress.getHostAddress();
-        } catch (Exception exception) {
-            this.namaPc = "";
-            this.alamatIp = "";
-        }
+        this.namaPc = namaKomputer();
+        this.alamatIp = pilihAlamatIp();
         aktif = true;
         timer.start();
         siklus();
+    }
+
+    /** Nama komputer ini untuk ditampilkan di dashboard. */
+    private static String namaKomputer() {
+        try {
+            String host = InetAddress.getLocalHost().getHostName();
+            if (host != null && !host.trim().isEmpty()) {
+                return host.trim();
+            }
+        } catch (Exception exception) {
+            // Pakai cadangan di bawah.
+        }
+        String env = System.getenv("COMPUTERNAME");
+        return env == null ? "" : env.trim();
+    }
+
+    /**
+     * Memilih alamat IPv4 lokal yang paling mungkin dapat dihubungi dashboard.
+     *
+     * <p>Tidak memakai {@code InetAddress.getLocalHost()} begitu saja, karena pada
+     * PC dengan banyak adapter (Wi-Fi mati, Wi-Fi Direct, VirtualBox/VMware,
+     * Hyper-V, VPN) hasilnya sering berupa alamat link-local 169.254.x.x atau
+     * adapter virtual yang tidak dapat dijangkau — termasuk dari PC itu sendiri,
+     * sehingga terminal/layar gagal terhubung. Di sini dipilih IPv4 aktif
+     * non-loopback, non-virtual, dan non-link-local, mengutamakan alamat jaringan
+     * privat (10.x, 172.16-31.x, 192.168.x).
+     */
+    private static String pilihAlamatIp() {
+        String siteLocal = "";
+        String lain = "";
+        try {
+            Enumeration<NetworkInterface> semua = NetworkInterface.getNetworkInterfaces();
+            while (semua.hasMoreElements()) {
+                NetworkInterface ni = semua.nextElement();
+                try {
+                    if (ni.isLoopback() || ni.isPointToPoint() || !ni.isUp() || adapterVirtual(ni)) {
+                        continue;
+                    }
+                    Enumeration<InetAddress> alamat = ni.getInetAddresses();
+                    while (alamat.hasMoreElements()) {
+                        InetAddress inet = alamat.nextElement();
+                        if (!(inet instanceof Inet4Address) || inet.isLoopbackAddress()
+                                || inet.isLinkLocalAddress()) {
+                            continue;
+                        }
+                        String ip = inet.getHostAddress();
+                        if (ip == null || ip.isEmpty()) {
+                            continue;
+                        }
+                        if (inet.isSiteLocalAddress()) {
+                            if (siteLocal.isEmpty()) {
+                                siteLocal = ip;
+                            }
+                        } else if (lain.isEmpty()) {
+                            lain = ip;
+                        }
+                    }
+                } catch (Exception abaikan) {
+                    // Lewati adapter yang gagal dibaca.
+                }
+            }
+        } catch (Exception abaikan) {
+            // Lanjut ke cadangan.
+        }
+        if (!siteLocal.isEmpty()) {
+            return siteLocal;
+        }
+        if (!lain.isEmpty()) {
+            return lain;
+        }
+        try {
+            return InetAddress.getLocalHost().getHostAddress();
+        } catch (Exception exception) {
+            return "";
+        }
+    }
+
+    /** Mengenali adapter virtual (VM/jembatan/tunnel) yang alamatnya tidak mewakili PC fisik. */
+    private static boolean adapterVirtual(NetworkInterface ni) {
+        String nama = ni.getName() == null ? "" : ni.getName().toLowerCase(Locale.ROOT);
+        String tampil = ni.getDisplayName() == null ? "" : ni.getDisplayName().toLowerCase(Locale.ROOT);
+        String gabung = nama + ' ' + tampil;
+        return ni.isVirtual()
+                || gabung.contains("loopback") || gabung.contains("virtual") || gabung.contains("vmware")
+                || gabung.contains("vmnet") || gabung.contains("virtualbox") || gabung.contains("vbox")
+                || gabung.contains("hyper-v") || gabung.contains("vethernet") || gabung.contains("docker")
+                || gabung.contains("tunnel") || gabung.contains("teredo") || gabung.contains("tap-")
+                || gabung.contains("bluetooth") || gabung.contains("wi-fi direct") || gabung.contains("pseudo")
+                || gabung.contains("zerotier") || gabung.contains("hamachi") || gabung.contains("nordlynx");
     }
 
     /** Hentikan heartbeat dan hapus baris agar PC langsung hilang dari dashboard. */
@@ -143,12 +229,12 @@ public final class SuperAdminClient {
                     pastikanTabel(c);
                     daftarkanDevice(c);
                     try (PreparedStatement q = c.prepareStatement(
-                            "insert into rsudsy_super_admin (kode_klien,device_id,nama_pc,alamat_ip,user_windows,username,versi,os_windows,ram,prosesor,port_terminal,waktu_aktif,perintah) "
-                          + "values (?,?,?,?,?,?,?,?,?,?,?,current_timestamp,'') "
+                            "insert into rsudsy_super_admin (kode_klien,device_id,nama_pc,alamat_ip,user_windows,username,versi,os_windows,ram,prosesor,port_terminal,port_layar,waktu_aktif,perintah) "
+                          + "values (?,?,?,?,?,?,?,?,?,?,?,?,current_timestamp,'') "
                           + "on duplicate key update device_id=values(device_id),nama_pc=values(nama_pc),alamat_ip=values(alamat_ip),"
                           + "user_windows=values(user_windows),username=values(username),versi=values(versi),"
                           + "os_windows=values(os_windows),ram=values(ram),prosesor=values(prosesor),"
-                          + "port_terminal=values(port_terminal),waktu_aktif=values(waktu_aktif)")) {
+                          + "port_terminal=values(port_terminal),port_layar=values(port_layar),waktu_aktif=values(waktu_aktif)")) {
                         q.setQueryTimeout(5);
                         q.setString(1, kodeKlien);
                         q.setString(2, deviceId);
@@ -161,6 +247,7 @@ public final class SuperAdminClient {
                         q.setString(9, ram);
                         q.setString(10, prosesor);
                         q.setInt(11, TerminalBroadcaster.getPort());
+                        q.setInt(12, LayarBroadcaster.getPort());
                         q.executeUpdate();
                     }
                     try (PreparedStatement q = c.prepareStatement(
@@ -217,6 +304,7 @@ public final class SuperAdminClient {
               + "ram varchar(30) default null,"
               + "prosesor varchar(150) default null,"
               + "port_terminal int not null default 0,"
+              + "port_layar int not null default 0,"
               + "waktu_aktif datetime default null,"
               + "perintah varchar(20) not null default '')")) {
             q.setQueryTimeout(5);
@@ -231,6 +319,7 @@ public final class SuperAdminClient {
         tambahKolomBilaHilang(c, "ram", "varchar(30) default null");
         tambahKolomBilaHilang(c, "prosesor", "varchar(150) default null");
         tambahKolomBilaHilang(c, "port_terminal", "int not null default 0");
+        tambahKolomBilaHilang(c, "port_layar", "int not null default 0");
         // Tabel pendaftaran device permanen: identitas device + nama device yang
         // dapat diubah Super Admin. Berbeda dengan rsudsy_super_admin (heartbeat)
         // yang barisnya rutin dihapus agar database tidak menumpuk.

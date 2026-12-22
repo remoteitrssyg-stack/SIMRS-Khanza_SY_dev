@@ -34,6 +34,9 @@ public class SIMRSKhanza {
         // Aktifkan pemantauan konsol sejak aplikasi dibuka (sebelum login) agar
         // Super Administrator dapat melihat terminal Java secara real time.
         superadmin.TerminalBroadcaster.start();
+        // Aktifkan berbagi layar (remote desktop) sejak aplikasi dibuka. Capture
+        // hanya berjalan saat dashboard Super Admin sedang menonton.
+        superadmin.LayarBroadcaster.start();
 
         CountDownLatch latch = new CountDownLatch(1);
 

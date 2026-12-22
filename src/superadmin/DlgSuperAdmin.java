@@ -2,17 +2,19 @@ package superadmin;
 
 import fungsi.akses;
 import fungsi.koneksiDB;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.LayoutManager;
-import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
@@ -26,12 +28,16 @@ import java.text.SimpleDateFormat;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
+import javax.swing.Icon;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
@@ -47,23 +53,25 @@ import javax.swing.table.TableCellRenderer;
  * heartbeat pada tabel rsudsy_super_admin): nama PC, user SIMRS, user Windows,
  * alamat IP, versi Khanza, status koneksi, dan waktu aktif terakhir.
  *
- * Tiap baris memiliki tombol eksekusi sendiri: Restart, Reupdate, Tutup (paksa),
- * Cek Koneksi, Terminal (konsol real time), dan Spesifikasi (versi Windows, RAM,
- * prosesor). Tersedia juga tombol untuk seluruh komputer sekaligus.
+ * Klik kanan pada baris membuka pohon aksi bertingkat: Kontrol Aplikasi
+ * (Restart, Reupdate, Tutup paksa), Pantau &amp; Kendali (Terminal/konsol real
+ * time, Layar/remote desktop), serta Data &amp; Jaringan (Cek Koneksi,
+ * Spesifikasi, Grup, Kode Device). Tersedia juga tombol untuk seluruh komputer
+ * sekaligus.
  *
  * Hanya dapat dibuka oleh user level admin.
  */
 public class DlgSuperAdmin extends javax.swing.JDialog {
     private static final int KOLOM_NAMA = 0;
     private static final int KOLOM_USER = 1;
-    private static final int KOLOM_USER_WINDOWS = 2;
-    private static final int KOLOM_IP = 3;
-    private static final int KOLOM_VERSI = 4;
-    private static final int KOLOM_JUMLAH = 5;
-    private static final int KOLOM_STATUS = 6;
-    private static final int KOLOM_WAKTU = 7;
-    private static final int KOLOM_GRUP = 8;
-    private static final int KOLOM_AKSI = 9;
+    private static final int KOLOM_NAMA_LENGKAP = 2;
+    private static final int KOLOM_USER_WINDOWS = 3;
+    private static final int KOLOM_IP = 4;
+    private static final int KOLOM_VERSI = 5;
+    private static final int KOLOM_JUMLAH = 6;
+    private static final int KOLOM_STATUS = 7;
+    private static final int KOLOM_WAKTU = 8;
+    private static final int KOLOM_GRUP = 9;
     private static final int KOLOM_DEVICE = 10;
 
     // --- Palet warna modern ---
@@ -87,7 +95,6 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     private static final Font F_TABEL = new Font(NAMA_FONT, Font.PLAIN, 12);
     private static final Font F_HEADER_TABEL = new Font(NAMA_FONT, Font.BOLD, 12);
     private static final Font F_TOMBOL = new Font(NAMA_FONT, Font.BOLD, 11);
-    private static final Font F_TOMBOL_KECIL = new Font(NAMA_FONT, Font.BOLD, 10);
     private static final Font F_TOMBOL_BESAR = new Font(NAMA_FONT, Font.BOLD, 12);
 
     private final DefaultTableModel tabMode;
@@ -97,6 +104,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     private final Connection koneksi = koneksiDB.condb();
     private final SimpleDateFormat formatWaktu = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
     private javax.swing.Timer timerRefresh;
+    /** Identitas device PC ini, untuk mengarahkan sambungan ke diri sendiri lewat loopback. */
+    private String deviceSendiri;
 
     public DlgSuperAdmin(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
@@ -110,8 +119,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         root.add(buatHeader(), BorderLayout.NORTH);
 
         tabMode = new DefaultTableModel(null, new Object[]{
-            "Nama Device", "User SIMRS", "User Windows", "Alamat IP",
-            "Versi Khanza", "Jumlah Instance", "Status Koneksi", "Aktif Terakhir", "Grup", "Aksi", "Kode Device"
+            "Nama Device", "User SIMRS", "Nama Lengkap", "User Windows", "Alamat IP",
+            "Versi Khanza", "Jumlah Instance", "Status Koneksi", "Aktif Terakhir", "Grup", "Kode Device"
         }) {
             @Override public boolean isCellEditable(int baris, int kolom) {
                 return false;
@@ -119,7 +128,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         };
         tbKlien = new JTable(tabMode);
         siapkanTabel();
-        pasangTombolBaris();
+        pasangMenuBaris();
 
         scrollKlien = new JScrollPane(tbKlien);
         scrollKlien.setBorder(BorderFactory.createEmptyBorder());
@@ -146,6 +155,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         setSize(1480, 640);
         setMinimumSize(new Dimension(1180, 480));
         setLocationRelativeTo(parent);
+        // Tampilkan hampir penuh layar (menghormati area kerja/taskbar).
+        setBounds(java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
 
         if (!akses.getadmin()) {
             javax.swing.SwingUtilities.invokeLater(() -> {
@@ -233,8 +244,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         TombolBulat btnRefresh = new TombolBulat("Refresh", Color.WHITE, WARNA_TEKS_LEMBUT, new Color(0xCBD5E1));
         TombolBulat btnRestartSemua = new TombolBulat("Restart Semua", new Color(0xF59E0B), Color.WHITE, null);
         TombolBulat btnTutupSemua = new TombolBulat("Tutup Semua", new Color(0xEF4444), Color.WHITE, null);
-        TombolBulat btnTutup = new TombolBulat("Tutup", Color.WHITE, WARNA_TEKS_LEMBUT, new Color(0xCBD5E1));
-        for (TombolBulat tombol : new TombolBulat[]{btnRefresh, btnRestartSemua, btnTutupSemua, btnTutup}) {
+        for (TombolBulat tombol : new TombolBulat[]{btnRefresh, btnRestartSemua, btnTutupSemua}) {
             tombol.setFont(F_TOMBOL_BESAR);
             tombol.setBorder(BorderFactory.createEmptyBorder(7, 18, 7, 18));
         }
@@ -245,12 +255,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         footer.add(btnRefresh);
         footer.add(btnRestartSemua);
         footer.add(btnTutupSemua);
-        footer.add(btnTutup);
 
         btnRefresh.addActionListener((ActionEvent evt) -> tampilKlien());
         btnRestartSemua.addActionListener((ActionEvent evt) -> kirimSemua("RESTART"));
         btnTutupSemua.addActionListener((ActionEvent evt) -> kirimSemua("TUTUP"));
-        btnTutup.addActionListener((ActionEvent evt) -> dispose());
         return footer;
     }
 
@@ -271,7 +279,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.getTableHeader().setBackground(WARNA_BARIS_ALT);
 
         tbKlien.getColumnModel().getColumn(KOLOM_NAMA).setPreferredWidth(130);
-        tbKlien.getColumnModel().getColumn(KOLOM_USER).setPreferredWidth(150);
+        tbKlien.getColumnModel().getColumn(KOLOM_USER).setPreferredWidth(120);
+        tbKlien.getColumnModel().getColumn(KOLOM_NAMA_LENGKAP).setPreferredWidth(170);
         tbKlien.getColumnModel().getColumn(KOLOM_USER_WINDOWS).setPreferredWidth(95);
         tbKlien.getColumnModel().getColumn(KOLOM_IP).setPreferredWidth(105);
         tbKlien.getColumnModel().getColumn(KOLOM_VERSI).setPreferredWidth(100);
@@ -279,9 +288,6 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.getColumnModel().getColumn(KOLOM_STATUS).setPreferredWidth(95);
         tbKlien.getColumnModel().getColumn(KOLOM_WAKTU).setPreferredWidth(135);
         tbKlien.getColumnModel().getColumn(KOLOM_GRUP).setPreferredWidth(110);
-        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setPreferredWidth(540);
-        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setMinWidth(520);
-        tbKlien.getColumnModel().getColumn(KOLOM_AKSI).setCellRenderer(new PanelAksi());
         tbKlien.getColumnModel().getColumn(KOLOM_STATUS).setCellRenderer(new StatusRenderer());
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setMinWidth(0);
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setMaxWidth(0);
@@ -291,7 +297,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         HeaderRenderer header = new HeaderRenderer();
         for (int kolom = 0; kolom < tbKlien.getColumnCount(); kolom++) {
             tbKlien.getColumnModel().getColumn(kolom).setHeaderRenderer(header);
-            if (kolom != KOLOM_AKSI && kolom != KOLOM_STATUS) {
+            if (kolom != KOLOM_STATUS) {
                 tbKlien.getColumnModel().getColumn(kolom).setCellRenderer(teks);
             }
         }
@@ -312,10 +318,13 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
               + "max(s.alamat_ip) as alamat_ip,"
               + "max(s.user_windows) as user_windows,"
               + "group_concat(distinct s.username order by s.username separator ', ') as daftar_user,"
+              + "group_concat(distinct coalesce(nullif(trim(p.nama),''),s.username) "
+              + "order by coalesce(nullif(trim(p.nama),''),s.username) separator ', ') as daftar_nama,"
               + "group_concat(distinct s.versi order by s.versi separator ', ') as daftar_versi,"
               + "count(*) as jml_instance,max(s.waktu_aktif) as waktu_aktif "
               + "from rsudsy_super_admin s "
               + "left join rsudsy_super_admin_device d on d.device_id=coalesce(s.device_id,s.kode_klien) "
+              + "left join pegawai p on p.nik=s.username "
               + "where s.waktu_aktif >= timestampadd(second,-90,current_timestamp) "
               + "group by kode_device "
               + "order by max(s.waktu_aktif) desc")) {
@@ -331,6 +340,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                     baris.add(new Object[]{
                         namaTampil,
                         row.getString("daftar_user"),
+                        row.getString("daftar_nama"),
                         row.getString("user_windows"),
                         ip,
                         row.getString("daftar_versi"),
@@ -384,58 +394,145 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         return teks.toString();
     }
 
-    /** Menyiapkan deteksi klik tombol pada kolom Aksi untuk tiap baris. */
-    private void pasangTombolBaris() {
+    /** Menyiapkan menu klik kanan (pohon aksi) untuk tiap baris tabel. */
+    private void pasangMenuBaris() {
         tbKlien.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent evt) {
-                int viewKolom = tbKlien.columnAtPoint(evt.getPoint());
-                int viewBaris = tbKlien.rowAtPoint(evt.getPoint());
-                if (viewBaris < 0 || viewKolom < 0) {
-                    return;
-                }
-                if (tbKlien.convertColumnIndexToModel(viewKolom) != KOLOM_AKSI) {
-                    return;
-                }
-                // Hit-test ringan: susun ulang tata letak tombol pada ukuran sel, lalu cari tombol yang kena klik.
-                Rectangle sel = tbKlien.getCellRect(viewBaris, viewKolom, false);
-                PanelAksi probe = new PanelAksi();
-                probe.setSize(sel.width, sel.height);
-                probe.doLayout();
-                Component kena = probe.getComponentAt(evt.getX() - sel.x, evt.getY() - sel.y);
-                String aksi = (kena == probe.btnRestart) ? "RESTART"
-                        : (kena == probe.btnReupdate) ? "REUPDATE"
-                        : (kena == probe.btnTutup) ? "TUTUP"
-                        : (kena == probe.btnCek) ? "CEK"
-                        : (kena == probe.btnTerminal) ? "TERMINAL"
-                        : (kena == probe.btnSpesifikasi) ? "SPESIFIKASI"
-                        : (kena == probe.btnGrup) ? "GRUP"
-                        : (kena == probe.btnNama) ? "NAMA" : null;
-                if (aksi == null) {
-                    return;
-                }
-                int model = tbKlien.convertRowIndexToModel(viewBaris);
-                if ("CEK".equals(aksi)) {
-                    cekKoneksi(model);
-                } else if ("TERMINAL".equals(aksi)) {
-                    bukaTerminal(model);
-                } else if ("SPESIFIKASI".equals(aksi)) {
-                    tampilSpesifikasi(model);
-                } else if ("GRUP".equals(aksi)) {
-                    aturGrup(model);
-                } else if ("NAMA".equals(aksi)) {
-                    aturDevice(model);
-                } else {
-                    kirimPerangkat(String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE)), aksi);
-                }
+            @Override public void mousePressed(MouseEvent evt) {
+                tampilkanMenuBaris(evt);
+            }
+            @Override public void mouseReleased(MouseEvent evt) {
+                tampilkanMenuBaris(evt);
             }
         });
     }
 
+    /**
+     * Menampilkan pohon aksi (menu bertingkat) pada baris yang diklik kanan.
+     *
+     * Aksi dikelompokkan menjadi tiga cabang: Kontrol Aplikasi, Pantau &amp; Kendali,
+     * serta Data &amp; Jaringan. Setiap entri diberi titik warna sebagai penanda
+     * kategori agar mudah dipindai.
+     */
+    private void tampilkanMenuBaris(MouseEvent evt) {
+        if (!evt.isPopupTrigger()) {
+            return;
+        }
+        int viewBaris = tbKlien.rowAtPoint(evt.getPoint());
+        if (viewBaris < 0) {
+            return;
+        }
+        tbKlien.setRowSelectionInterval(viewBaris, viewBaris);
+        int model = tbKlien.convertRowIndexToModel(viewBaris);
+        String device = String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE));
+        String nama = String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA));
+        String user = String.valueOf(tabMode.getValueAt(model, KOLOM_USER));
+        String ip = String.valueOf(tabMode.getValueAt(model, KOLOM_IP));
+
+        MenuBaris menu = new MenuBaris();
+        menu.add(buatKepalaMenu(nama, user, ip, device));
+        menu.add(buatPemisah());
+
+        SubMenu kontrol = new SubMenu("Kontrol Aplikasi", new Color(0xF59E0B));
+        kontrol.add(itemPerangkat("Restart Aplikasi", device, "RESTART", new Color(0xF59E0B)));
+        kontrol.add(itemPerangkat("Reupdate Aplikasi", device, "REUPDATE", new Color(0x6366F1)));
+        kontrol.add(itemPerangkat("Tutup Paksa", device, "TUTUP", new Color(0xEF4444)));
+        menu.add(kontrol);
+
+        SubMenu pantau = new SubMenu("Pantau & Kendali", new Color(0x10B981));
+        pantau.add(itemAksi("Terminal (konsol)", () -> bukaTerminal(model), new Color(0x10B981)));
+        pantau.add(itemAksi("Layar (remote desktop)", () -> bukaLayar(model), new Color(0x14B8A6)));
+        menu.add(pantau);
+
+        SubMenu data = new SubMenu("Data & Jaringan", new Color(0x6366F1));
+        data.add(itemAksi("Cek Koneksi", () -> cekKoneksi(model), new Color(0x3B82F6)));
+        data.add(itemAksi("Spesifikasi", () -> tampilSpesifikasi(model), new Color(0x64748B)));
+        data.add(itemAksi("Grup", () -> aturGrup(model), new Color(0xEC4899)));
+        data.add(itemAksi("Kode Device", () -> aturDevice(model), new Color(0x8B5CF6)));
+        menu.add(data);
+
+        menu.show(tbKlien, evt.getX(), evt.getY());
+    }
+
+    /** Membuat kepala menu bergaya kartu berisi identitas komputer terpilih. */
+    private JPanel buatKepalaMenu(String nama, String user, String ip, String device) {
+        JPanel kepala = new JPanel() {
+            @Override public Dimension getMaximumSize() {
+                Dimension ukuran = getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, ukuran.height);
+            }
+        };
+        kepala.setOpaque(false);
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        kepala.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 16));
+
+        JLabel lblNama = new JLabel(nama);
+        lblNama.setFont(new Font(NAMA_FONT, Font.BOLD, 13));
+        lblNama.setForeground(WARNA_HEADER);
+        lblNama.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel lblRinci = new JLabel(user + "  \u2022  " + ip);
+        lblRinci.setFont(F_SUB);
+        lblRinci.setForeground(WARNA_TEKS_LEMBUT);
+        lblRinci.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel lblDevice = new JLabel("Kode: " + device);
+        lblDevice.setFont(new Font(NAMA_FONT, Font.PLAIN, 11));
+        lblDevice.setForeground(new Color(0x94A3B8));
+        lblDevice.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        kepala.add(lblNama);
+        kepala.add(Box.createVerticalStrut(3));
+        kepala.add(lblRinci);
+        kepala.add(Box.createVerticalStrut(2));
+        kepala.add(lblDevice);
+        return kepala;
+    }
+
+    /** Garis pemisah tipis antar bagian menu. */
+    private JSeparator buatPemisah() {
+        JSeparator garis = new JSeparator();
+        garis.setForeground(WARNA_GARIS);
+        garis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        garis.setBorder(BorderFactory.createEmptyBorder(3, 8, 5, 8));
+        return garis;
+    }
+
+    /** Membuat entri menu yang mengirim perintah ke satu komputer (device). */
+    private JMenuItem itemPerangkat(String teks, String device, String perintah, Color aksen) {
+        return new ItemBaris(teks, aksen, () -> kirimPerangkat(device, perintah));
+    }
+
+    /** Membuat entri menu yang menjalankan aksi pada baris terpilih. */
+    private JMenuItem itemAksi(String teks, Runnable aksi, Color aksen) {
+        return new ItemBaris(teks, aksen, aksi);
+    }
+
     private void kirimSemua(String perintah) {
         String aksi = labelAksi(perintah);
-        int konfirmasi = JOptionPane.showConfirmDialog(this,
-                aksi + " SEMUA komputer SIMRS yang aktif?\nSemua user yang sedang login akan terputus.",
-                "Konfirmasi", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        int[] jumlah = hitungKlienAktif();
+
+        String dampak;
+        if ("RESTART".equals(perintah)) {
+            dampak = "&bull; Semua user yang sedang login akan terputus dari aplikasi.<br>"
+                    + "&bull; Data / pekerjaan yang belum disimpan dapat hilang.<br>"
+                    + "&bull; Aplikasi akan ditutup lalu dibuka kembali secara otomatis.<br>"
+                    + "&bull; Berlaku untuk SEMUA komputer SIMRS yang aktif sekaligus.";
+        } else {
+            dampak = "&bull; Semua user yang sedang login akan langsung terputus.<br>"
+                    + "&bull; Data / pekerjaan yang belum disimpan dapat hilang.<br>"
+                    + "&bull; Aplikasi TIDAK terbuka kembali otomatis &mdash; user harus membukanya sendiri.<br>"
+                    + "&bull; Berlaku untuk SEMUA komputer SIMRS yang aktif sekaligus.";
+        }
+
+        String pesan = "<html><body style='width:400px'>"
+                + "<b>PERINGATAN: " + aksi + " SEMUA komputer SIMRS</b><br><br>"
+                + "Target saat ini: <b>" + jumlah[0] + "</b> komputer aktif ("
+                + jumlah[1] + " instance aplikasi).<br><br>"
+                + "<b>Dampak yang akan terjadi:</b><br>" + dampak + "<br><br>"
+                + "Lanjutkan?</body></html>";
+
+        int konfirmasi = JOptionPane.showConfirmDialog(this, pesan,
+                "Peringatan - " + aksi + " Semua", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (konfirmasi != JOptionPane.YES_OPTION) {
             return;
         }
@@ -444,12 +541,36 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
               + "where waktu_aktif >= timestampadd(second,-90,current_timestamp)")) {
             q.setQueryTimeout(10);
             q.setString(1, perintah);
-            int jumlah = q.executeUpdate();
-            JOptionPane.showMessageDialog(this, "Perintah dikirim ke " + jumlah + " komputer.");
+            int baris = q.executeUpdate();
+            JOptionPane.showMessageDialog(this, "Perintah " + aksi + " dikirim ke "
+                    + jumlah[0] + " komputer (" + baris + " instance).");
             tampilKlien();
         } catch (Exception exception) {
             JOptionPane.showMessageDialog(this, "Gagal mengirim perintah: " + exception.getMessage());
         }
+    }
+
+    /**
+     * Menghitung jumlah komputer aktif dan jumlah instance aplikasi yang aktif,
+     * dipakai untuk menampilkan besaran dampak sebelum aksi massal dijalankan.
+     *
+     * @return larik dua elemen: {jumlah komputer, jumlah instance}.
+     */
+    private int[] hitungKlienAktif() {
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "select count(*) as instance, count(distinct coalesce(device_id,kode_klien)) as komputer "
+              + "from rsudsy_super_admin "
+              + "where waktu_aktif >= timestampadd(second,-90,current_timestamp)")) {
+            q.setQueryTimeout(10);
+            try (ResultSet row = q.executeQuery()) {
+                if (row.next()) {
+                    return new int[]{row.getInt("komputer"), row.getInt("instance")};
+                }
+            }
+        } catch (Exception exception) {
+            // Jumlah hanya informasi; abaikan bila gagal.
+        }
+        return new int[]{0, 0};
     }
 
     /**
@@ -508,13 +629,112 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
      * satu instance; sambungan diarahkan ke IP:port instance yang dipilih.
      */
     private void bukaTerminal(int model) {
+        String[] dipilih = pilihInstance(model, "port_terminal", "Terminal");
+        if (dipilih == null) {
+            return;
+        }
+        DlgTerminalKlien terminal = new DlgTerminalKlien(this,
+                dipilih[4] + " - " + dipilih[1] + " [" + pidDariKode(dipilih[0]) + "]",
+                dipilih[2], Integer.parseInt(dipilih[3]));
+        terminal.setVisible(true);
+    }
+
+    /**
+     * Membuka jendela remote desktop (melihat sekaligus mengendalikan layar) untuk
+     * satu komputer. Bila PC menjalankan beberapa instance SIMRS, user diminta
+     * memilih salah satu instance.
+     */
+    private void bukaLayar(int model) {
+        String[] dipilih = pilihInstance(model, "port_layar", "Remote Desktop");
+        if (dipilih == null) {
+            return;
+        }
+        DlgLayarKlien layar = new DlgLayarKlien(this,
+                dipilih[4] + " - " + dipilih[1] + " [" + pidDariKode(dipilih[0]) + "]",
+                dipilih[2], Integer.parseInt(dipilih[3]));
+        layar.setVisible(true);
+    }
+
+    /**
+     * Identitas device PC ini sendiri, memakai logika yang sama seperti yang
+     * ditulis heartbeat ke kolom device_id (hash LoginDeviceIdentity dipotong 40
+     * karakter). Dipakai untuk mendeteksi apakah PC yang dipilih adalah PC ini
+     * sendiri sehingga sambungan dapat diarahkan lewat loopback.
+     */
+    private String deviceSendiri() {
+        if (deviceSendiri == null) {
+            try {
+                String perangkat = fungsi.LoginDeviceIdentity.getId();
+                deviceSendiri = perangkat.length() > 40 ? perangkat.substring(0, 40) : perangkat;
+            } catch (Exception exception) {
+                deviceSendiri = "simrs";
+            }
+        }
+        return deviceSendiri;
+    }
+
+    /**
+     * Menentukan apakah komputer yang dipilih pada dashboard adalah PC ini
+     * sendiri, sehingga sambungan sebaiknya diarahkan lewat loopback.
+     *
+     * <p>Dicek lewat dua cara: identitas device sama dengan PC ini, atau alamat
+     * IP yang tercatat memang salah satu alamat IP PC ini. Cara kedua menjaga
+     * kasus device_id belum terisi/basi pada baris heartbeat lama, sehingga
+     * koneksi ke PC sendiri tetap berhasil.
+     */
+    private boolean adalahPcSendiri(String device, String ip) {
+        if (device != null && !device.isEmpty() && device.equalsIgnoreCase(deviceSendiri())) {
+            return true;
+        }
+        return ipDariPcSendiri(ip);
+    }
+
+    /** Mengembalikan true bila alamat IP tersebut milik salah satu adapter PC ini. */
+    private static boolean ipDariPcSendiri(String ip) {
+        if (ip == null) {
+            return false;
+        }
+        String bersih = ip.trim();
+        if (bersih.isEmpty() || "null".equalsIgnoreCase(bersih)) {
+            return false;
+        }
+        if ("127.0.0.1".equals(bersih) || "localhost".equalsIgnoreCase(bersih)) {
+            return true;
+        }
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> semua =
+                    java.net.NetworkInterface.getNetworkInterfaces();
+            while (semua.hasMoreElements()) {
+                java.net.NetworkInterface ni = semua.nextElement();
+                java.util.Enumeration<java.net.InetAddress> alamat = ni.getInetAddresses();
+                while (alamat.hasMoreElements()) {
+                    if (bersih.equals(alamat.nextElement().getHostAddress())) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception abaikan) {
+            // Abaikan; anggap bukan PC ini.
+        }
+        return false;
+    }
+
+    /**
+     * Meminta user memilih satu instance SIMRS pada sebuah komputer (bila lebih
+     * dari satu), lalu mengembalikan datanya beserta port yang diminta.
+     *
+     * @param kolomPort nama kolom port pada tabel heartbeat (mis. port_terminal, port_layar).
+     * @return larik {kode_klien, username, alamat_ip, port, namaKomputer}, atau null
+     *         bila tidak ada instance aktif / dibatalkan / IP-port belum tersedia.
+     */
+    private String[] pilihInstance(int model, String kolomPort, String judul) {
         String nama = String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA));
         String device = String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE));
 
-        // Kumpulkan semua instance aktif pada PC ini beserta port terminalnya.
+        // Kumpulkan semua instance aktif pada PC ini beserta port yang diminta.
         java.util.List<String[]> daftarInstance = new java.util.ArrayList<>();
         try (PreparedStatement q = koneksi.prepareStatement(
-                "select kode_klien,username,alamat_ip,port_terminal from rsudsy_super_admin "
+                "select kode_klien,username,alamat_ip," + kolomPort + " from rsudsy_super_admin "
               + "where coalesce(device_id,kode_klien)=? "
               + "and waktu_aktif >= timestampadd(second,-90,current_timestamp) "
               + "order by username")) {
@@ -526,19 +746,19 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                         row.getString("kode_klien"),
                         row.getString("username"),
                         row.getString("alamat_ip"),
-                        String.valueOf(row.getInt("port_terminal"))
+                        String.valueOf(row.getInt(kolomPort))
                     });
                 }
             }
         } catch (Exception exception) {
             JOptionPane.showMessageDialog(this, "Gagal memuat daftar instance: " + exception.getMessage(),
-                    "Terminal", JOptionPane.WARNING_MESSAGE);
-            return;
+                    judul, JOptionPane.WARNING_MESSAGE);
+            return null;
         }
         if (daftarInstance.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Tidak ada instance aktif pada \"" + nama + "\".",
-                    "Terminal", JOptionPane.WARNING_MESSAGE);
-            return;
+                    judul, JOptionPane.WARNING_MESSAGE);
+            return null;
         }
 
         String[] dipilih = daftarInstance.get(0);
@@ -550,10 +770,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
             }
             String pilih = (String) JOptionPane.showInputDialog(this,
                     "Komputer \"" + nama + "\" menjalankan " + daftarInstance.size()
-                  + " instance SIMRS.\nPilih instance yang ingin dipantau:",
+                  + " instance SIMRS.\nPilih instance yang ingin dibuka:",
                     "Pilih Instance", JOptionPane.QUESTION_MESSAGE, null, opsi, opsi[0]);
             if (pilih == null) {
-                return;
+                return null;
             }
             for (int i = 0; i < opsi.length; i++) {
                 if (opsi[i].equals(pilih)) {
@@ -570,15 +790,19 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         } catch (Exception exception) {
             port = 0;
         }
+        // Bila PC yang dipilih adalah PC ini sendiri, sambung lewat loopback agar
+        // selalu berhasil tanpa bergantung pada alamat IP LAN atau aturan firewall.
+        if (adalahPcSendiri(device, ip)) {
+            ip = "127.0.0.1";
+        }
         if (ip.isEmpty() || "null".equals(ip) || port <= 0) {
             JOptionPane.showMessageDialog(this,
-                    "IP / port terminal instance \"" + dipilih[1] + "\" pada \"" + nama + "\" belum tersedia.",
-                    "Terminal", JOptionPane.WARNING_MESSAGE);
-            return;
+                    "IP / port instance \"" + dipilih[1] + "\" pada \"" + nama + "\" belum tersedia.\n"
+                  + "Pastikan aplikasi SIMRS di komputer tersebut sudah versi terbaru.",
+                    judul, JOptionPane.WARNING_MESSAGE);
+            return null;
         }
-        DlgTerminalKlien terminal = new DlgTerminalKlien(this,
-                nama + " - " + dipilih[1] + " [" + pidDariKode(dipilih[0]) + "]", ip, port);
-        terminal.setVisible(true);
+        return new String[]{dipilih[0], dipilih[1], ip, String.valueOf(port), nama};
     }
 
     /** Mengambil nomor proses (PID) dari kode klien (format: deviceid-pid). */
@@ -1151,32 +1375,136 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         }
     }
 
-    /** Renderer kolom Aksi: menggambar tombol aksi per baris. */
-    private static final class PanelAksi extends JPanel implements TableCellRenderer {
-        private final JButton btnRestart = new TombolBulat("Restart", new Color(0xFEF3C7), new Color(0x92400E), new Color(0xFCD34D));
-        private final JButton btnReupdate = new TombolBulat("Reupdate", new Color(0xE0E7FF), new Color(0x3730A3), new Color(0xA5B4FC));
-        private final JButton btnTutup = new TombolBulat("Tutup", new Color(0xFEE2E2), new Color(0x991B1B), new Color(0xFCA5A5));
-        private final JButton btnCek = new TombolBulat("Cek", new Color(0xDBEAFE), new Color(0x1E40AF), new Color(0x93C5FD));
-        private final JButton btnTerminal = new TombolBulat("Terminal", new Color(0xDCFCE7), new Color(0x166534), new Color(0x86EFAC));
-        private final JButton btnSpesifikasi = new TombolBulat("Spesifikasi", new Color(0xF1F5F9), new Color(0x334155), new Color(0xCBD5E1));
-        private final JButton btnGrup = new TombolBulat("Grup", new Color(0xFCE7F3), new Color(0x9D174D), new Color(0xF9A8D4));
-        private final JButton btnNama = new TombolBulat("Device", new Color(0xEDE9FE), new Color(0x5B21B6), new Color(0xC4B5FD));
+    /** Popup menu modern: latar putih, garis tepi halus, dan padding lega. */
+    private static final class MenuBaris extends JPopupMenu {
+        MenuBaris() {
+            setBackground(WARNA_KARTU);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(WARNA_GARIS),
+                    BorderFactory.createEmptyBorder(6, 4, 6, 4)));
+        }
+    }
 
-        PanelAksi() {
-            setLayout(new FlowLayout(FlowLayout.CENTER, 4, 5));
-            setOpaque(true);
-            for (JButton tombol : new JButton[]{btnRestart, btnReupdate, btnTutup, btnCek, btnTerminal, btnSpesifikasi, btnGrup, btnNama}) {
-                tombol.setFont(F_TOMBOL_KECIL);
-                tombol.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-                add(tombol);
-            }
+    /** Judul kelompok (submenu) dengan titik warna dan tanda panah kustom. */
+    private static final class SubMenu extends JMenu {
+        SubMenu(String teks, Color aksen) {
+            super(teks);
+            setFont(F_TOMBOL_BESAR);
+            setForeground(WARNA_TEKS);
+            setOpaque(false);
+            setIcon(new IkonTitik(aksen));
+            setIconTextGap(10);
+            setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 22));
         }
 
-        @Override public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            setBackground(latarBaris(table, isSelected, row));
-            setBorder(garisBaris());
-            return this;
+        @Override public JPopupMenu getPopupMenu() {
+            JPopupMenu popup = super.getPopupMenu();
+            popup.setBackground(WARNA_KARTU);
+            popup.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(WARNA_GARIS),
+                    BorderFactory.createEmptyBorder(6, 4, 6, 4)));
+            return popup;
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (aktif()) {
+                g2.setColor(WARNA_SELEKSI);
+                g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 10, 10);
+            }
+            Insets tepi = getInsets();
+            Icon ikon = getIcon();
+            int ix = tepi.left;
+            int iy = (getHeight() - ikon.getIconHeight()) / 2;
+            ikon.paintIcon(this, g2, ix, iy);
+
+            g2.setFont(getFont());
+            g2.setColor(WARNA_TEKS);
+            FontMetrics fm = g2.getFontMetrics();
+            int tx = ix + ikon.getIconWidth() + getIconTextGap();
+            int ty = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
+            g2.drawString(getText(), tx, ty);
+
+            int ax = getWidth() - tepi.right + 6;
+            int ay = getHeight() / 2;
+            g2.setColor(WARNA_TEKS_LEMBUT);
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(ax, ay - 3, ax + 4, ay);
+            g2.drawLine(ax + 4, ay, ax, ay + 3);
+            g2.dispose();
+        }
+
+        private boolean aktif() {
+            return getModel().isArmed() || getModel().isSelected() || getModel().isRollover();
+        }
+    }
+
+    /** Entri menu modern: titik kategori berwarna dan sorotan membulat saat disorot. */
+    private static final class ItemBaris extends JMenuItem {
+        ItemBaris(String teks, Color aksen, Runnable aksi) {
+            super(teks);
+            setFont(F_TABEL);
+            setForeground(WARNA_TEKS);
+            setOpaque(false);
+            setIcon(new IkonTitik(aksen));
+            setIconTextGap(10);
+            setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 18));
+            addActionListener(evt -> aksi.run());
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean disorot = getModel().isArmed() || getModel().isSelected() || getModel().isRollover();
+            if (disorot) {
+                g2.setColor(WARNA_SELEKSI);
+                g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 10, 10);
+            }
+            Insets tepi = getInsets();
+            Icon ikon = getIcon();
+            int ix = tepi.left;
+            int iy = (getHeight() - ikon.getIconHeight()) / 2;
+            ikon.paintIcon(this, g2, ix, iy);
+
+            g2.setFont(getFont());
+            g2.setColor(WARNA_TEKS);
+            FontMetrics fm = g2.getFontMetrics();
+            int tx = ix + ikon.getIconWidth() + getIconTextGap();
+            int ty = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
+            g2.drawString(getText(), tx, ty);
+            g2.dispose();
+        }
+    }
+
+    /** Ikon titik berwarna sebagai penanda kategori aksi. */
+    private static final class IkonTitik implements Icon {
+        private final Color warna;
+        private final int sisi;
+
+        IkonTitik(Color warna) {
+            this(warna, 9);
+        }
+
+        IkonTitik(Color warna, int sisi) {
+            this.warna = warna;
+            this.sisi = sisi;
+        }
+
+        @Override public int getIconWidth() {
+            return sisi;
+        }
+
+        @Override public int getIconHeight() {
+            return sisi;
+        }
+
+        @Override public void paintIcon(Component komponen, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(warna);
+            g2.fillRoundRect(x, y, sisi, sisi, sisi, sisi);
+            g2.dispose();
         }
     }
 }

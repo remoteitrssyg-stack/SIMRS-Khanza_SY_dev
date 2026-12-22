@@ -29,10 +29,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * beberapa baris terakhir.
  */
 public final class TerminalBroadcaster {
-    /** Port TCP pilihan utama pemantauan konsol pada tiap komputer SIMRS. */
+    /**
+     * Port TCP pilihan utama pemantauan konsol pada tiap komputer SIMRS.
+     *
+     * <p>Terminal memakai blok 51888-51892, sedangkan berbagi layar memakai blok
+     * 51893-51897 (lihat {@link LayarBroadcaster#PORT}). Kedua blok dipisah agar
+     * Terminal dan Layar tidak pernah berebut port yang sama. Seluruh rentang
+     * 51888-51897 tetap tercakup aturan firewall "SIMRS Terminal".
+     */
     public static final int PORT = 51888;
-    /** Rentang port tetap yang dicoba sebelum jatuh ke port bebas apa pun. */
-    private static final int JUMLAH_PORT_DICOBA = 10;
+    /** Jumlah port tetap yang dicoba (blok 51888-51892) sebelum menyerah. */
+    private static final int JUMLAH_PORT_DICOBA = 5;
     private static final int MAKS_RIWAYAT = 200;
     private static final int MAKS_PANJANG_BARIS = 4000;
 
@@ -95,7 +102,7 @@ public final class TerminalBroadcaster {
         }
         portAktif = server.getLocalPort();
         System.out.println("Pemantauan terminal aktif pada port " + portAktif + ".");
-        while (true) {
+        while (aktif) {
             try {
                 Socket soket = server.accept();
                 soket.setTcpNoDelay(true);
@@ -110,17 +117,28 @@ public final class TerminalBroadcaster {
                 pemantau.setDaemon(true);
                 pemantau.start();
             } catch (IOException exception) {
-                break;
+                // Jangan matikan pendengar karena galat sesaat; beri jeda lalu lanjut
+                // menerima sambungan berikutnya.
+                if (!aktif) {
+                    break;
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
         }
     }
 
     /**
-     * Membuka soket pemantauan pada port yang benar-benar terbuka.
-     * Dicoba dulu sederet port tetap (mulai dari {@link #PORT}) agar aturan
-     * firewall Windows yang sudah dipasang tetap berlaku, lalu otomatis jatuh
-     * ke port bebas apa pun bila semuanya sedang terpakai (mis. saat satu PC
-     * membuka beberapa instance SIMRS sekaligus).
+     * Membuka soket pemantauan pada port tetap di dalam blok Terminal
+     * ({@link #PORT} .. {@code PORT+JUMLAH_PORT_DICOBA-1}). Hanya port tetap yang
+     * dipakai agar aturan firewall Windows dan pelacakan port dari dashboard tetap
+     * konsisten — tidak ada port dinamis acak.
+     *
+     * @return ServerSocket yang siap menerima, atau null bila seluruh blok terpakai.
      */
     private static ServerSocket buatServerTerbuka() {
         for (int port = PORT; port < PORT + JUMLAH_PORT_DICOBA; port++) {
@@ -133,13 +151,7 @@ public final class TerminalBroadcaster {
                 // Port sedang dipakai instance lain; coba port berikutnya.
             }
         }
-        try {
-            ServerSocket bebas = new ServerSocket(0); // biarkan sistem memilih port bebas
-            bebas.setReuseAddress(true);
-            return bebas;
-        } catch (Exception exception) {
-            return null;
-        }
+        return null;
     }
 
     private static void tungguTutup(Klien klien) {

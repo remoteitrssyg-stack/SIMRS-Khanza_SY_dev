@@ -3,6 +3,7 @@ package fungsi;
 import java.io.IOException;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.NetworkInterface;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -14,6 +15,10 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -38,11 +43,18 @@ public final class LoginDeviceIdentity {
             } else if (os.contains("mac")) {
                 common = Paths.get("/Library/Application Support/RSUD-Syekh-Yusuf/SIMRS/device-id");
             } else common = Paths.get("/var/tmp/rsud-syekh-yusuf-simrs/device-id");
-            String machine = "";
-            if (!Files.isRegularFile(common)) {
-                try { machine = machineId(os); }
-                catch (IOException unavailable) { machine = ""; }
+            // Utamakan sidik jari hardware agar tiap PC fisik tetap berbeda walau
+            // sistemnya hasil kloning/image (MachineGuid & nomor seri volume ikut
+            // tersalin). Sidik jari paling kuat: MAC adapter jaringan fisik.
+            String sidik = sidikJari(os);
+            if (!sidik.isEmpty()) {
+                cached = hash(sidik);
+                simpanBerkas(common, cached);
+                return cached;
             }
+            String machine = "";
+            try { machine = machineId(os); }
+            catch (IOException unavailable) { machine = ""; }
             cached = resolve(machine, common);
             return cached;
         } catch (Exception exception) {
@@ -78,6 +90,119 @@ public final class LoginDeviceIdentity {
             }
         }
         return "";
+    }
+
+    /**
+     * Sidik jari keras komputer: gabungan MachineGuid + MAC adapter jaringan fisik +
+     * nomor seri volume drive sistem. MAC diambil dari perangkat keras sehingga tetap
+     * berbeda antar-PC meski sistem di-kloning dari image yang sama.
+     */
+    private static String sidikJari(String os) {
+        String mesin = "";
+        try { mesin = machineId(os); }
+        catch (Exception diabaikan) { mesin = ""; }
+        String mac = macFisik();
+        String volume = nomorVolume(os);
+        if (mac.isEmpty() && mesin.isEmpty()) {
+            return "";
+        }
+        return "simrs-sidik|" + mesin + '|' + mac + '|' + volume;
+    }
+
+    /** Daftar MAC adapter jaringan fisik (diurut menaik agar stabil), dipisah koma. */
+    private static String macFisik() {
+        List<String> daftar = new ArrayList<>();
+        try {
+            Enumeration<NetworkInterface> semua = NetworkInterface.getNetworkInterfaces();
+            while (semua.hasMoreElements()) {
+                NetworkInterface ni = semua.nextElement();
+                try {
+                    if (ni.isLoopback() || ni.isPointToPoint() || adapterVirtual(ni)) {
+                        continue;
+                    }
+                    byte[] mac = ni.getHardwareAddress();
+                    if (mac == null || mac.length < 6) {
+                        continue;
+                    }
+                    StringBuilder nilai = new StringBuilder(mac.length * 2);
+                    for (byte bagian : mac) {
+                        nilai.append(String.format(Locale.ROOT, "%02x", bagian & 0xff));
+                    }
+                    if (nilai.toString().matches("0{12}")) {
+                        continue;
+                    }
+                    daftar.add(nilai.toString());
+                } catch (Exception abaikan) {
+                    // Lewati adapter yang gagal dibaca.
+                }
+            }
+        } catch (Exception abaikan) {
+            // Kembalikan daftar kosong bila enumerasi adapter gagal.
+        }
+        Collections.sort(daftar);
+        return String.join(",", daftar);
+    }
+
+    /** Mengenali adapter virtual (VM/jembatan/tunnel) yang MAC-nya tidak menunjukkan PC fisik. */
+    private static boolean adapterVirtual(NetworkInterface ni) {
+        String nama = ni.getName() == null ? "" : ni.getName().toLowerCase(Locale.ROOT);
+        String tampil = ni.getDisplayName() == null ? "" : ni.getDisplayName().toLowerCase(Locale.ROOT);
+        String gabung = nama + ' ' + tampil;
+        return ni.isVirtual()
+                || gabung.contains("loopback") || gabung.contains("virtual") || gabung.contains("vmware")
+                || gabung.contains("vmnet") || gabung.contains("virtualbox") || gabung.contains("vbox")
+                || gabung.contains("hyper-v") || gabung.contains("vethernet") || gabung.contains("docker")
+                || gabung.contains("tunnel") || gabung.contains("teredo") || gabung.contains("tap-")
+                || gabung.contains("bluetooth") || gabung.contains("wi-fi direct") || gabung.contains("pseudo")
+                || gabung.contains("zerotier") || gabung.contains("hamachi") || gabung.contains("nordlynx");
+    }
+
+    /** Nomor seri volume drive sistem (Windows) sebagai penguat tambahan. */
+    private static String nomorVolume(String os) {
+        if (!os.contains("win")) {
+            return "";
+        }
+        String drive = System.getenv("SystemDrive");
+        if (drive == null || drive.isEmpty()) {
+            drive = "C:";
+        }
+        try {
+            Process proses = new ProcessBuilder("cmd", "/c", "vol", drive).redirectErrorStream(true).start();
+            if (!proses.waitFor(3, TimeUnit.SECONDS)) { proses.destroyForcibly(); return ""; }
+            try (BufferedReader baca = new BufferedReader(
+                    new InputStreamReader(proses.getInputStream(), StandardCharsets.UTF_8))) {
+                Pattern pola = Pattern.compile("(?i)([0-9a-f]{4}-[0-9a-f]{4})");
+                for (String baris; (baris = baca.readLine()) != null; ) {
+                    Matcher nilai = pola.matcher(baris);
+                    if (nilai.find()) {
+                        return nilai.group(1).toUpperCase(Locale.ROOT);
+                    }
+                }
+            }
+        } catch (Exception abaikan) {
+            // Abaikan; volume hanya penguat tambahan.
+        }
+        return "";
+    }
+
+    /** Menyimpan salinan identitas ke berkas bersama (best-effort, untuk dibaca alat lain). */
+    private static void simpanBerkas(Path berkas, String nilai) {
+        try {
+            Files.createDirectories(berkas.getParent());
+            try (FileChannel channel = FileChannel.open(berkas, StandardOpenOption.CREATE,
+                    StandardOpenOption.READ, StandardOpenOption.WRITE);
+                 FileLock lock = channel.lock()) {
+                channel.truncate(0);
+                channel.position(0);
+                ByteBuffer output = ByteBuffer.wrap(nilai.getBytes(StandardCharsets.US_ASCII));
+                while (output.hasRemaining()) {
+                    channel.write(output);
+                }
+                channel.force(true);
+            }
+        } catch (Exception abaikan) {
+            // Identitas tetap dihitung dari sidik jari walau berkas gagal ditulis.
+        }
     }
 
     // File kanonis dibagi per komputer. Lock antar proses mencegah tiga aplikasi

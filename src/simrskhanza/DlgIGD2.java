@@ -194,6 +194,8 @@ public final class DlgIGD2 extends javax.swing.JDialog {
     private final javax.swing.Icon ikonSoapTerisi = new SolidCircleIcon(9, WARNA_SOAP_TERISI);
     private final javax.swing.Icon ikonStatusInap = new SolidCircleIcon(9, WARNA_STATUS_INAP);
     private javax.swing.JLabel lblLegendaBelumResume,lblLegendaBelumTriase,lblLegendaSoapTerisi,lblLegendaStatusInap;
+    private widget.Button BtnPerintahRanap;
+    private widget.Button BtnBridgingSEP;
     private sekuel Sequel=new sekuel();
     private validasi Valid=new validasi();
     private Connection koneksi=koneksiDB.condb();
@@ -324,6 +326,8 @@ public final class DlgIGD2 extends javax.swing.JDialog {
         initLaporanTindakan();
         initIGD();
         aturLegendaWarna();
+        buatTombolBridgingSEP();
+        buatTombolPerintahRanap();
 
         this.setLocation(8,1);
         setSize(885,674);
@@ -11644,6 +11648,46 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             panelGlass6.add(label);
         }
         return label;
+    }
+
+    private void buatTombolPerintahRanap(){
+        if(BtnPerintahRanap == null){
+            BtnPerintahRanap = new widget.Button();
+            BtnPerintahRanap.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png"))); // NOI18N
+            BtnPerintahRanap.setMnemonic('R');
+            BtnPerintahRanap.setText("Perintah Rawat Inap");
+            BtnPerintahRanap.setToolTipText("Alt+R");
+            BtnPerintahRanap.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
+            BtnPerintahRanap.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            BtnPerintahRanap.setName("BtnPerintahRanap"); // NOI18N
+            BtnPerintahRanap.setPreferredSize(new java.awt.Dimension(150, 30));
+            BtnPerintahRanap.addActionListener(new java.awt.event.ActionListener() {
+                public void actionPerformed(java.awt.event.ActionEvent evt) {
+                    ppSuratPRIBtnPrintActionPerformed(evt);
+                }
+            });
+            panelGlass7.add(BtnPerintahRanap);
+        }
+    }
+
+    private void buatTombolBridgingSEP(){
+        if(BtnBridgingSEP == null){
+            BtnBridgingSEP = new widget.Button();
+            BtnBridgingSEP.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/add-document (1).png"))); // NOI18N
+            BtnBridgingSEP.setMnemonic('S');
+            BtnBridgingSEP.setText("Bridging SEP");
+            BtnBridgingSEP.setToolTipText("Alt+S");
+            BtnBridgingSEP.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
+            BtnBridgingSEP.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            BtnBridgingSEP.setName("BtnBridgingSEP"); // NOI18N
+            BtnBridgingSEP.setPreferredSize(new java.awt.Dimension(150, 30));
+            BtnBridgingSEP.addActionListener(new java.awt.event.ActionListener() {
+                public void actionPerformed(java.awt.event.ActionEvent evt) {
+                    MnSEPActionPerformed(evt);
+                }
+            });
+            panelGlass7.add(BtnBridgingSEP);
+        }
     }
 
     private void tampil() {

@@ -108,10 +108,11 @@ public class DlgTerminalKlien extends javax.swing.JDialog {
     }
 
     private JPanel buatFooter() {
+        TombolBulat btnPanduan = new TombolBulat("Cara Buka Port", new Color(0x1E3A8A), Color.WHITE, new Color(0x2563EB));
         TombolBulat btnBersihkan = new TombolBulat("Bersihkan", new Color(0x1E293B), WARNA_TEKS, new Color(0x334155));
         TombolBulat btnPutuskan = new TombolBulat("Putuskan", new Color(0x7F1D1D), Color.WHITE, new Color(0xB91C1C));
         TombolBulat btnTutup = new TombolBulat("Tutup", new Color(0x1E293B), WARNA_TEKS, new Color(0x334155));
-        for (TombolBulat tombol : new TombolBulat[]{btnBersihkan, btnPutuskan, btnTutup}) {
+        for (TombolBulat tombol : new TombolBulat[]{btnPanduan, btnBersihkan, btnPutuskan, btnTutup}) {
             tombol.setFont(new Font("Segoe UI", Font.BOLD, 12));
             tombol.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
         }
@@ -124,14 +125,71 @@ public class DlgTerminalKlien extends javax.swing.JDialog {
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
         footer.setBackground(WARNA_HEADER);
         footer.add(chkAutoGulir);
+        footer.add(btnPanduan);
         footer.add(btnBersihkan);
         footer.add(btnPutuskan);
         footer.add(btnTutup);
 
+        btnPanduan.addActionListener((ActionEvent evt) -> {
+            tambah("");
+            tampilkanPanduanPort();
+        });
         btnBersihkan.addActionListener((ActionEvent evt) -> area.setText(""));
         btnPutuskan.addActionListener((ActionEvent evt) -> putuskan());
         btnTutup.addActionListener((ActionEvent evt) -> dispose());
         return footer;
+    }
+
+    /** Menampilkan langkah-langkah membuka port Windows Firewall di komputer tujuan. */
+    private void tampilkanPanduanPort() {
+        for (String baris : panduanPort()) {
+            tambah(baris);
+        }
+    }
+
+    /**
+     * Langkah membuka port agar terminal dapat terhubung. Penjelasan ditujukan
+     * untuk dijalankan pada komputer TUJUAN (PC yang ditampilkan), karena di
+     * sanalah soket pemantauan ({@link TerminalBroadcaster}) mendengarkan.
+     */
+    private String[] panduanPort() {
+        return new String[]{
+            "============================================================",
+            "CARA MEMBUKA PORT AGAR TERMINAL DAPAT TERHUBUNG",
+            "============================================================",
+            "Jalankan langkah berikut di KOMPUTER TUJUAN (PC " + alamatIp + "),",
+            "bukan di komputer Super Admin.",
+            "",
+            "1) Pastikan aplikasi SIMRS di PC tujuan sedang berjalan.",
+            "   Port yang dicoba: " + port + " (default 51888 s/d 51897, TCP).",
+            "",
+            "2) Buka port di Windows Firewall (pilih salah satu cara):",
+            "",
+            "   Cara A - Command Prompt (Run as Administrator) di PC tujuan:",
+            "     netsh advfirewall firewall add rule name=\"SIMRS Terminal\""
+                    + " dir=in action=allow protocol=TCP localport=51888-51897",
+            "",
+            "   Cara B - Lewat tampilan Windows:",
+            "     a. Tekan Windows+R, ketik  wf.msc  lalu Enter.",
+            "     b. Pilih \"Inbound Rules\" > \"New Rule...\".",
+            "     c. Pilih \"Port\" > Next > \"TCP\".",
+            "     d. Pilih \"Specific local ports\" lalu isi: 51888-51897",
+            "     e. Pilih \"Allow the connection\" > Next > Next.",
+            "     f. Beri nama (mis. \"SIMRS Terminal\") > Finish.",
+            "",
+            "3) Cek port sudah terbuka (Command Prompt di PC tujuan):",
+            "     netstat -ano | findstr 51888",
+            "   Bila muncul LISTENING, aplikasi sudah menyediakan port.",
+            "",
+            "4) Cek dari PC Super Admin (PowerShell):",
+            "     Test-NetConnection " + alamatIp + " -Port " + port,
+            "",
+            "Catatan:",
+            "- Bila PC tujuan dan Super Admin beda jaringan/VLAN, minta tim",
+            "  jaringan mengizinkan port 51888-51897 (TCP).",
+            "- Pastikan aplikasi SIMRS di PC tujuan sudah versi terbaru.",
+            "============================================================"
+        };
     }
 
     private void jalankan() {
@@ -158,6 +216,11 @@ public class DlgTerminalKlien extends javax.swing.JDialog {
                 tambah("[Tidak dapat terhubung ke " + alamatIp + ":" + port + "] " + pesan);
                 tambah("[Pastikan aplikasi SIMRS di komputer tersebut sudah versi terbaru dan port "
                         + port + " tidak diblokir firewall Windows.]");
+                tambah("[Cara cepat di PC tujuan (Command Prompt as Administrator): "
+                        + "netsh advfirewall firewall add rule name=\"SIMRS Terminal\" "
+                        + "dir=in action=allow protocol=TCP localport=51888-51897]");
+                tambah("");
+                tampilkanPanduanPort();
             });
             perbaruiStatus("Gagal terhubung", WARNA_MERAH);
         } finally {
