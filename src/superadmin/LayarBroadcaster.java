@@ -106,7 +106,6 @@ public final class LayarBroadcaster {
             return;
         }
         portAktif = server.getLocalPort();
-        System.out.println("Berbagi layar aktif pada port " + portAktif + ".");
         while (aktif) {
             try {
                 Socket soket = server.accept();

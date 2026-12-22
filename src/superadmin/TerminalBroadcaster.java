@@ -101,7 +101,6 @@ public final class TerminalBroadcaster {
             return;
         }
         portAktif = server.getLocalPort();
-        System.out.println("Pemantauan terminal aktif pada port " + portAktif + ".");
         while (aktif) {
             try {
                 Socket soket = server.accept();

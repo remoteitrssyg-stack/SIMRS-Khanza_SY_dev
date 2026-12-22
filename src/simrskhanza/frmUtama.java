@@ -19024,6 +19024,10 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
     }
 
     private void BtnToolTimITActionPerformed(java.awt.event.ActionEvent evt) {
+        // Form sangat sensitif: wajib PIN lebih dulu sebelum apa pun dijalankan.
+        if (!DlgSuperAdmin.mintaPin(PanelUtama)) {
+            return;
+        }
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         DlgSuperAdmin superAdmin=new DlgSuperAdmin(this,false);
@@ -19034,6 +19038,10 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
     }
     
     private void btnSuperAdminActionPerformed(java.awt.event.ActionEvent evt) {
+        // Form sangat sensitif: wajib PIN lebih dulu sebelum apa pun dijalankan.
+        if (!DlgSuperAdmin.mintaPin(PanelUtama)) {
+            return;
+        }
         isTutup();
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         DlgSuperAdmin superAdmin=new DlgSuperAdmin(this,false);
