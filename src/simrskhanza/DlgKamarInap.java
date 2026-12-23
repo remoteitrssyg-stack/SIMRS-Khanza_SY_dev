@@ -7481,7 +7481,10 @@ public class DlgKamarInap extends javax.swing.JDialog {
                             kdkamar.requestFocus();
                             break;
                         case "KOSONG":
-                            if(Sequel.menyimpantf("kamar_inap","'"+norawat.getText()+"','"+
+                            if(Sequel.cariInteger("select count(*) from kamar_inap where no_rawat=? and stts_pulang='-'",norawat.getText())>0){
+                                JOptionPane.showMessageDialog(null,"Maaf, pasien ini sudah terdaftar rawat inap dan belum pulang..!!\nSilakan lakukan pemulangan atau pindah kamar terlebih dahulu.");
+                                norawat.requestFocus();
+                            }else if(Sequel.menyimpantf("kamar_inap","'"+norawat.getText()+"','"+
                                     kdkamar.getText()+"','"+TTarif.getText()+"','"+
                                     diagnosaawal.getText()+"','"+
                                     diagnosaakhir.getText()+"','"+
@@ -7547,6 +7550,40 @@ public class DlgKamarInap extends javax.swing.JDialog {
                         } catch (Exception e) {
                         }
                         Sequel.mengedit("kamar","kd_kamar='"+kdkamar.getText()+"'","status='KOSONG'");
+                        //Tutup semua baris kamar_inap yang masih aktif (stts_pulang='-') untuk no_rawat ini
+                        //dan bebaskan kamarnya, agar tidak ada kamar yang tertahan bila terdapat lebih dari satu baris.
+                        try {
+                            String kamarSisa="";
+                            ps=koneksi.prepareStatement("select distinct kd_kamar from kamar_inap where no_rawat=? and stts_pulang='-'");
+                            try {
+                                ps.setString(1,norawat.getText());
+                                rs=ps.executeQuery();
+                                while(rs.next()){
+                                    kamarSisa=kamarSisa+rs.getString(1)+"\n";
+                                }
+                            } catch (Exception e) {
+                                System.out.println("Notif : "+e);
+                            } finally{
+                                if(rs!=null){
+                                    rs.close();
+                                }
+                                if(ps!=null){
+                                    ps.close();
+                                }
+                            }
+                            if(!kamarSisa.equals("")){
+                                Sequel.queryu("update kamar_inap set tgl_keluar='"+CmbTahun.getSelectedItem()+"-"+CmbBln.getSelectedItem()+"-"+CmbTgl.getSelectedItem()+
+                                        "',jam_keluar='"+cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem()+
+                                        "',stts_pulang='"+cmbStatus.getSelectedItem()+"' where no_rawat='"+norawat.getText()+"' and stts_pulang='-'");
+                                for(String kmrsisa : kamarSisa.split("\n")){
+                                    if(!kmrsisa.trim().equals("")){
+                                        Sequel.mengedit("kamar","kd_kamar='"+kmrsisa+"'","status='KOSONG'");
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            System.out.println("Notif : "+e);
+                        }
                         if(pasienBPJSPemulangan){
                             noRawatUpdatePulangBPJS=norawat.getText().trim();
                             tglUpdatePulangBPJS=CmbTahun.getSelectedItem()+"-"+
@@ -8941,37 +8978,51 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         if(tabMode.getRowCount()==0){
             JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
             norawat.requestFocus();
-        }else if(norawat.getText().trim().equals("")){
+        }else if(tbKamIn.getSelectedRow()==-1){
             JOptionPane.showMessageDialog(null,"Maaf, Gagal menghapus. Pilih dulu data yang mau dihapus. Klik data pada table untuk memilih.\nUntuk menghapus pasien bayi lewat ranap gabung!!!!");
+            tbKamIn.requestFocus();
         }else{
-            if(tbKamIn.getSelectedRow()>-1){
-                if(!(norawat.getText().trim().equals(""))){
-                    if(Sequel.cariRegistrasi(norawat.getText())>0){
-                        JOptionPane.showMessageDialog(rootPane,"Data billing sudah terverifikasi.\nSilahkan hubungi bagian kasir/keuangan ..!!");
-                        TCari.requestFocus();
-                    }else{
-                        i = JOptionPane.showConfirmDialog(rootPane,"Yakin data mau dihapus..??","Konfirmasi",JOptionPane.YES_NO_OPTION);
-                        if (i == JOptionPane.YES_OPTION) {
-                            Sequel.queryu("delete from kamar_inap where no_rawat='"+norawat.getText()+"' and kd_kamar='"+kdkamar.getText()+"' and tgl_masuk='"+TIn.getText()+"' and jam_masuk='"+JamMasuk.getText()+"'");
-                            Sequel.mengedit("kamar","kd_kamar='"+kdkamar.getText()+"'","status='KOSONG'");                
-                            if(Sequel.cariInteger("select count(kamar_inap.no_rawat) from kamar_inap where kamar_inap.no_rawat=?",norawat.getText())==0){
-                                Sequel.mengedit("reg_periksa","no_rawat='"+norawat.getText()+"'","status_lanjut='Ralan'");
-                                Sequel.mengedit("reg_periksa","no_rawat='"+norawat.getText()+"'","stts='Sudah'");
-                            }
-                            if(tabMode.getRowCount()>1){
-                                try {
-                                    if(tbKamIn.getValueAt(tbKamIn.getSelectedRow()+1,0).toString().equals("")){
-                                        tabMode.removeRow(tbKamIn.getSelectedRow()+1);
-                                    }
-                                } catch (Exception e) {
-                                }
-                            }
-                            tabMode.removeRow(tbKamIn.getSelectedRow());
-                        }
-                    }                
+            //Ambil kunci penghapusan dari baris tabel yang benar-benar dipilih, bukan dari isian form
+            String noRawatHapus=tbKamIn.getValueAt(tbKamIn.getSelectedRow(),0).toString();
+            if(noRawatHapus.trim().equals("")){
+                JOptionPane.showMessageDialog(null,"Maaf, data yang dipilih adalah pasien gabung.\nUntuk menghapus pasien bayi lewat ranap gabung!!!!");
+            }else{
+                String kdKamarHapus=tbKamIn.getValueAt(tbKamIn.getSelectedRow(),19).toString();
+                String tglMasukHapus=tbKamIn.getValueAt(tbKamIn.getSelectedRow(),11).toString();
+                String jamMasukHapus=tbKamIn.getValueAt(tbKamIn.getSelectedRow(),12).toString();
+                boolean biayaAda=false;
+                try{
+                    String ttlStr=tbKamIn.getValueAt(tbKamIn.getSelectedRow(),15).toString().replaceAll("[^0-9]","");
+                    biayaAda=Long.parseLong(ttlStr.isEmpty()?"0":ttlStr)>0;
+                }catch(Exception e){
+                    biayaAda=false;
                 }
-                emptTeks();
+                //Baris data salah/hantu (ttl_biaya 0) tidak mengubah billing, sehingga boleh dihapus walau billing pasien sudah terverifikasi
+                if(biayaAda&&(Sequel.cariRegistrasi(noRawatHapus)>0)){
+                    JOptionPane.showMessageDialog(rootPane,"Data billing sudah terverifikasi.\nSilahkan hubungi bagian kasir/keuangan ..!!");
+                    TCari.requestFocus();
+                }else{
+                    i = JOptionPane.showConfirmDialog(rootPane,"Yakin data mau dihapus..??","Konfirmasi",JOptionPane.YES_NO_OPTION);
+                    if (i == JOptionPane.YES_OPTION) {
+                        Sequel.queryu("delete from kamar_inap where no_rawat='"+noRawatHapus+"' and kd_kamar='"+kdKamarHapus+"' and tgl_masuk='"+tglMasukHapus+"' and jam_masuk='"+jamMasukHapus+"'");
+                        Sequel.mengedit("kamar","kd_kamar='"+kdKamarHapus+"'","status='KOSONG'");
+                        if(Sequel.cariInteger("select count(kamar_inap.no_rawat) from kamar_inap where kamar_inap.no_rawat=?",noRawatHapus)==0){
+                            Sequel.mengedit("reg_periksa","no_rawat='"+noRawatHapus+"'","status_lanjut='Ralan'");
+                            Sequel.mengedit("reg_periksa","no_rawat='"+noRawatHapus+"'","stts='Sudah'");
+                        }
+                        if(tabMode.getRowCount()>1){
+                            try {
+                                if(tbKamIn.getValueAt(tbKamIn.getSelectedRow()+1,0).toString().equals("")){
+                                    tabMode.removeRow(tbKamIn.getSelectedRow()+1);
+                                }
+                            } catch (Exception e) {
+                            }
+                        }
+                        tabMode.removeRow(tbKamIn.getSelectedRow());
+                    }
+                }
             }
+            emptTeks();
         }
     }//GEN-LAST:event_MnHapusDataSalahActionPerformed
 
@@ -18555,7 +18606,7 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
                 "LEFT JOIN perencanaan_pemulangan plg ON reg_periksa.no_rawat = plg.no_rawat "+
                 "inner join penjab on reg_periksa.kd_pj=penjab.kd_pj "+
                 "LEFT JOIN dpjp_ranap dj ON kamar_inap.no_rawat = dj.no_rawat "+
-                "LEFT JOIN (SELECT bs.no_rawat, MAX(bs.no_sep) AS no_sep FROM bridging_sep bs WHERE bs.jnspelayanan = '1' GROUP BY bs.no_rawat) AS bsr ON bsr.no_rawat = reg_periksa.no_rawat where "+key+" GROUP BY kamar_inap.no_rawat, kamar_inap.tgl_masuk, kamar_inap.jam_masuk "+order);
+                "LEFT JOIN (SELECT bs.no_rawat, MAX(bs.no_sep) AS no_sep FROM bridging_sep bs WHERE bs.jnspelayanan = '1' GROUP BY bs.no_rawat) AS bsr ON bsr.no_rawat = reg_periksa.no_rawat where "+key+" and kamar_inap.stts_pulang<>'Pindah Kamar' GROUP BY kamar_inap.no_rawat, kamar_inap.tgl_masuk, kamar_inap.jam_masuk "+order);
 //                "LEFT JOIN (SELECT bs.no_rawat, MAX(bs.no_sep) AS no_sep FROM bridging_sep bs WHERE bs.jnspelayanan = '1' GROUP BY bs.no_rawat) AS bsr ON bsr.no_rawat = reg_periksa.no_rawat where "+key+" "+order);
             try {
                 rs=ps.executeQuery();
@@ -18801,7 +18852,7 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         try {    
             ps=koneksi.prepareStatement("select kamar_inap.no_rawat,kamar_inap.kd_kamar,kamar_inap.diagnosa_awal,kamar_inap.diagnosa_akhir,"+
                     "kamar_inap.tgl_masuk,kamar_inap.jam_masuk,kamar_inap.tgl_keluar,kamar_inap.jam_keluar,kamar_inap.ttl_biaya "+
-                    "from kamar_inap where kamar_inap.no_rawat=? order by kamar_inap.tgl_masuk,kamar_inap.jam_masuk desc limit 1 ");
+                    "from kamar_inap where kamar_inap.no_rawat=? and kamar_inap.stts_pulang<>'Pindah Kamar' order by kamar_inap.tgl_masuk desc,kamar_inap.jam_masuk desc limit 1 ");
             try {
                 ps.setString(1,norawat.getText());
                 rs=ps.executeQuery();
@@ -18814,7 +18865,7 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
                     TIn.setText(rs.getString(5));
                     JamMasuk.setText(rs.getString(6));
                     TOut.setText(rs.getString(7));
-                    ttlbiaya.setText(rs.getString(8));
+                    ttlbiaya.setText(rs.getString(9));
 
                     kdkamar.setEditable(false);
                     diagnosaawal.setEditable(false);                

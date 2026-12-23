@@ -68,11 +68,11 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     private static final int KOLOM_USER_WINDOWS = 3;
     private static final int KOLOM_IP = 4;
     private static final int KOLOM_VERSI = 5;
-    private static final int KOLOM_JUMLAH = 6;
-    private static final int KOLOM_STATUS = 7;
-    private static final int KOLOM_WAKTU = 8;
-    private static final int KOLOM_GRUP = 9;
-    private static final int KOLOM_DEVICE = 10;
+    private static final int KOLOM_STATUS = 6;
+    private static final int KOLOM_WAKTU = 7;
+    private static final int KOLOM_GRUP = 8;
+    private static final int KOLOM_DEVICE = 9;
+    private static final int KOLOM_KODE = 10;
 
     // --- Palet warna modern ---
     private static final Color WARNA_LATAR = new Color(0xF1F5F9);
@@ -156,7 +156,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
         tabMode = new DefaultTableModel(null, new Object[]{
             "Nama Device", "User SIMRS", "Nama Lengkap", "User Windows", "Alamat IP",
-            "Versi Khanza", "Jumlah Instance", "Status Koneksi", "Aktif Terakhir", "Grup", "Kode Device"
+            "Versi Khanza", "Status Koneksi", "Aktif Terakhir", "Grup", "Kode Device",
+            "Kode Instance"
         }) {
             @Override public boolean isCellEditable(int baris, int kolom) {
                 return false;
@@ -362,15 +363,15 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
     /** Memuat ulang daftar tanpa mengganggu baris terpilih dan posisi gulir. */
     private void muatUlangKlien() {
-        String deviceTerpilih = null;
+        String kodeTerpilih = null;
         int baris = tbKlien.getSelectedRow();
         if (baris >= 0) {
-            deviceTerpilih = String.valueOf(tabMode.getValueAt(tbKlien.convertRowIndexToModel(baris), KOLOM_DEVICE));
+            kodeTerpilih = String.valueOf(tabMode.getValueAt(tbKlien.convertRowIndexToModel(baris), KOLOM_KODE));
         }
         int posisiGulir = scrollKlien.getViewport().getViewPosition().y;
         tampilKlien();
-        if (deviceTerpilih != null) {
-            int model = cariBarisDevice(deviceTerpilih);
+        if (kodeTerpilih != null) {
+            int model = cariBarisKode(kodeTerpilih);
             int view = model < 0 ? -1 : tbKlien.convertRowIndexToView(model);
             if (view >= 0) {
                 tbKlien.setRowSelectionInterval(view, view);
@@ -856,7 +857,6 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.getColumnModel().getColumn(KOLOM_USER_WINDOWS).setPreferredWidth(95);
         tbKlien.getColumnModel().getColumn(KOLOM_IP).setPreferredWidth(105);
         tbKlien.getColumnModel().getColumn(KOLOM_VERSI).setPreferredWidth(100);
-        tbKlien.getColumnModel().getColumn(KOLOM_JUMLAH).setPreferredWidth(70);
         tbKlien.getColumnModel().getColumn(KOLOM_STATUS).setPreferredWidth(95);
         tbKlien.getColumnModel().getColumn(KOLOM_WAKTU).setPreferredWidth(135);
         tbKlien.getColumnModel().getColumn(KOLOM_GRUP).setPreferredWidth(110);
@@ -864,6 +864,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setMinWidth(0);
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setMaxWidth(0);
         tbKlien.getColumnModel().getColumn(KOLOM_DEVICE).setWidth(0);
+        tbKlien.getColumnModel().getColumn(KOLOM_KODE).setMinWidth(0);
+        tbKlien.getColumnModel().getColumn(KOLOM_KODE).setMaxWidth(0);
+        tbKlien.getColumnModel().getColumn(KOLOM_KODE).setWidth(0);
 
         DefaultTableCellRenderer teks = new SelRenderer();
         HeaderRenderer header = new HeaderRenderer();
@@ -876,9 +879,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     }
 
     /**
-     * Memuat daftar komputer yang masih terhubung (heartbeat 90 detik terakhir).
-     * Bila satu PC membuka beberapa instance SIMRS, digabung menjadi satu baris:
-     * daftar user SIMRS dan jumlah instance ditampilkan pada kolom terkait.
+     * Memuat daftar instance SIMRS yang masih terhubung (heartbeat 90 detik
+     * terakhir). Tiap instance tampil sebagai satu baris tersendiri, sehingga
+     * satu PC yang dipakai beberapa user tampil sebagai beberapa baris.
      */
     public void tampilKlien() {
         java.util.List<GrupIP> daftarGrup = muatGrupIP();
@@ -896,6 +899,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
      * Mengambil baris daftar komputer dari basis data. Tidak menyentuh komponen
      * Swing, sehingga aman dipanggil dari thread latar (SwingWorker).
      *
+     * <p>Satu baris mewakili satu instance SIMRS yang aktif (per kode_klien),
+     * sehingga PC yang dipakai beberapa user tampil sebagai beberapa baris
+     * terpisah sesuai user masing-masing.
+     *
      * @param daftarGrup daftar grup IP untuk mengisi kolom grup tiap baris.
      * @return baris data siap ditampilkan pada tabel.
      */
@@ -903,19 +910,18 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         java.util.List<Object[]> baris = new java.util.ArrayList<>();
         try (PreparedStatement q = koneksi.prepareStatement(
                 "select coalesce(s.device_id,s.kode_klien) as kode_device,"
+              + "s.kode_klien as kode_klien,"
               + "max(s.nama_pc) as nama_pc,max(d.nama_device) as nama_device,"
               + "max(s.alamat_ip) as alamat_ip,"
               + "max(s.user_windows) as user_windows,"
-              + "group_concat(distinct s.username order by s.username separator ', ') as daftar_user,"
-              + "group_concat(distinct coalesce(nullif(trim(p.nama),''),s.username) "
-              + "order by coalesce(nullif(trim(p.nama),''),s.username) separator ', ') as daftar_nama,"
-              + "group_concat(distinct s.versi order by s.versi separator ', ') as daftar_versi,"
-              + "count(*) as jml_instance,max(s.waktu_aktif) as waktu_aktif "
+              + "max(s.username) as user_simrs,"
+              + "max(coalesce(nullif(trim(p.nama),''),s.username)) as nama_lengkap,"
+              + "max(s.versi) as versi,max(s.waktu_aktif) as waktu_aktif "
               + "from rsudsy_super_admin s "
               + "left join rsudsy_super_admin_device d on d.device_id=coalesce(s.device_id,s.kode_klien) "
               + "left join pegawai p on p.nik=s.username "
               + "where s.waktu_aktif >= timestampadd(second,-90,current_timestamp) "
-              + "group by kode_device "
+              + "group by s.kode_klien "
               + "order by max(s.waktu_aktif) desc")) {
             q.setQueryTimeout(10);
             try (ResultSet row = q.executeQuery()) {
@@ -928,16 +934,16 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                             ? namaDevice.trim() : namaPc;
                     baris.add(new Object[]{
                         namaTampil,
-                        row.getString("daftar_user"),
-                        row.getString("daftar_nama"),
+                        row.getString("user_simrs"),
+                        row.getString("nama_lengkap"),
                         row.getString("user_windows"),
                         ip,
-                        row.getString("daftar_versi"),
-                        row.getInt("jml_instance"),
+                        row.getString("versi"),
                         "Terhubung",
                         waktu == null ? "" : formatWaktu.format(waktu),
                         namaGrupUntuk(ip, daftarGrup),
-                        row.getString("kode_device")
+                        row.getString("kode_device"),
+                        row.getString("kode_klien")
                     });
                 }
             }
@@ -953,7 +959,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         for (Object[] isi : baris) {
             tabMode.addRow(isi);
         }
-        lblJumlah.setText("Total: " + baris.size() + " komputer aktif (terhubung)"
+        lblJumlah.setText("Total: " + baris.size() + " instance aktif (terhubung)"
                 + catatanGrup(daftarGrup));
     }
 
@@ -1015,6 +1021,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.setRowSelectionInterval(viewBaris, viewBaris);
         int model = tbKlien.convertRowIndexToModel(viewBaris);
         String device = String.valueOf(tabMode.getValueAt(model, KOLOM_DEVICE));
+        // Kode instance (kode_klien) unik per baris, dipakai untuk mengenali baris
+        // yang diklik dengan tepat. device_id hanya dipakai fitur tingkat PC
+        // (nama device), karena bisa dipakai bersama beberapa instance.
+        String kode = String.valueOf(tabMode.getValueAt(model, KOLOM_KODE));
         String nama = String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA));
         String user = String.valueOf(tabMode.getValueAt(model, KOLOM_USER));
         String ip = String.valueOf(tabMode.getValueAt(model, KOLOM_IP));
@@ -1024,22 +1034,23 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         menu.add(buatPemisah());
 
         SubMenu kontrol = new SubMenu("Kontrol Aplikasi", new Color(0xF59E0B));
-        kontrol.add(itemPerangkat("Restart Aplikasi", device, "RESTART", new Color(0xF59E0B)));
-        kontrol.add(itemPerangkat("Reupdate Aplikasi", device, "REUPDATE", new Color(0x6366F1)));
-        kontrol.add(itemPerangkat("Tutup Paksa", device, "TUTUP", new Color(0xEF4444)));
+        kontrol.add(itemPerangkat("Restart Aplikasi", kode, "RESTART", new Color(0xF59E0B)));
+        kontrol.add(itemPerangkat("Reupdate Aplikasi", kode, "REUPDATE", new Color(0x6366F1)));
+        kontrol.add(itemPerangkat("Tutup Paksa", kode, "TUTUP", new Color(0xEF4444)));
         menu.add(kontrol);
 
-        // Aksi dikunci ke identitas device (bukan indeks baris) agar tetap menunjuk
-        // komputer/user yang benar meski daftar ter-refresh otomatis saat menu terbuka.
+        // Aksi dikunci ke kode instance baris yang diklik (bukan indeks baris) agar
+        // tetap menunjuk instance/user yang benar meski daftar ter-refresh otomatis
+        // saat menu terbuka.
         SubMenu pantau = new SubMenu("Pantau & Kendali", new Color(0x10B981));
-        pantau.add(itemAksi("Terminal (konsol)", () -> bukaTerminal(device), new Color(0x10B981)));
-        pantau.add(itemAksi("Layar (remote desktop)", () -> bukaLayar(device), new Color(0x14B8A6)));
+        pantau.add(itemAksi("Terminal (konsol)", () -> bukaTerminal(kode), new Color(0x10B981)));
+        pantau.add(itemAksi("Layar (remote desktop)", () -> bukaLayar(kode), new Color(0x14B8A6)));
         menu.add(pantau);
 
         SubMenu data = new SubMenu("Data & Jaringan", new Color(0x6366F1));
-        data.add(itemAksi("Cek Koneksi", () -> cekKoneksi(device), new Color(0x3B82F6)));
-        data.add(itemAksi("Spesifikasi", () -> tampilSpesifikasi(device), new Color(0x64748B)));
-        data.add(itemAksi("Grup", () -> aturGrup(device), new Color(0xEC4899)));
+        data.add(itemAksi("Cek Koneksi", () -> cekKoneksi(kode), new Color(0x3B82F6)));
+        data.add(itemAksi("Spesifikasi", () -> tampilSpesifikasi(kode), new Color(0x64748B)));
+        data.add(itemAksi("Grup", () -> aturGrup(kode), new Color(0xEC4899)));
         data.add(itemAksi("Kode Device", () -> aturDevice(device), new Color(0x8B5CF6)));
         menu.add(data);
 
@@ -1090,9 +1101,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         return garis;
     }
 
-    /** Membuat entri menu yang mengirim perintah ke satu komputer (device). */
-    private JMenuItem itemPerangkat(String teks, String device, String perintah, Color aksen) {
-        return new ItemBaris(teks, aksen, () -> kirimPerangkat(device, perintah));
+    /** Membuat entri menu yang mengirim perintah ke satu instance (kode_klien). */
+    private JMenuItem itemPerangkat(String teks, String kode, String perintah, Color aksen) {
+        return new ItemBaris(teks, aksen, () -> kirimPerangkat(kode, perintah));
     }
 
     /** Membuat entri menu yang menjalankan aksi pada baris terpilih. */
@@ -1165,40 +1176,35 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     }
 
     /**
-     * Mengirim perintah ke satu komputer (semua instance SIMRS di PC tersebut).
-     * Untuk PC yang menjalankan beberapa instance, seluruh instance ikut terkena
-     * karena penargetan memakai identitas komputer (device), bukan PID.
+     * Mengirim perintah ke satu instance SIMRS saja (kode_klien unik), sehingga
+     * aksi hanya mengenai baris yang benar-benar dipilih di dashboard.
      */
-    private void kirimPerangkat(String device, String perintah) {
-        int model = cariBarisDevice(device);
-        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : device;
-        int jumlahInstance = 0;
-        if (model >= 0) {
-            Object nilai = tabMode.getValueAt(model, KOLOM_JUMLAH);
-            jumlahInstance = nilai instanceof Number ? ((Number) nilai).intValue() : 0;
-        }
+    private void kirimPerangkat(String kode, String perintah) {
+        int model = cariBarisKode(kode);
+        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
+        String user = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_USER)) : "";
+        String target = (user == null || user.trim().isEmpty()) ? nama : nama + " (" + user + ")";
         String pesan = "REUPDATE".equals(perintah)
-                ? "Paksa pembaruan ulang (reupdate) pada komputer \"" + nama + "\"?\n"
+                ? "Paksa pembaruan ulang (reupdate) pada instance \"" + target + "\"?\n"
                 + "Versi lokal akan diturunkan dan aplikasi ditutup.\n"
                 + "Saat user membuka aplikasi kembali, pembaruan akan berjalan otomatis."
-                : labelAksi(perintah) + " komputer \"" + nama + "\""
-                + (jumlahInstance > 1 ? " (" + jumlahInstance + " instance sekaligus)" : "") + "?";
+                : labelAksi(perintah) + " instance \"" + target + "\"?";
         if (!DlgPesan.konfirmasi(this, "Konfirmasi", pesan, "Lanjutkan")) {
             return;
         }
         try (PreparedStatement q = koneksi.prepareStatement(
                 "update rsudsy_super_admin set perintah=? "
-              + "where coalesce(device_id,kode_klien)=? "
+              + "where kode_klien=? "
               + "and waktu_aktif >= timestampadd(second,-90,current_timestamp)")) {
             q.setQueryTimeout(10);
             q.setString(1, perintah);
-            q.setString(2, device);
+            q.setString(2, kode);
             int jumlah = q.executeUpdate();
             if (jumlah > 0) {
                 DlgPesan.sukses(this, "Perintah Terkirim",
-                        "Perintah dikirim ke \"" + nama + "\" (" + jumlah + " instance).");
+                        "Perintah dikirim ke \"" + target + "\".");
             } else {
-                DlgPesan.peringatan(this, "Tidak Ditemukan", "Komputer tidak ditemukan/tidak aktif.");
+                DlgPesan.peringatan(this, "Tidak Ditemukan", "Instance tidak ditemukan/tidak aktif.");
             }
         } catch (Exception exception) {
             DlgPesan.galat(this, "Gagal", "Gagal mengirim perintah: " + exception.getMessage());
@@ -1216,12 +1222,11 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     }
 
     /**
-     * Membuka jendela terminal (konsol) real time untuk satu komputer.
-     * Bila PC menjalankan beberapa instance SIMRS, user diminta memilih salah
-     * satu instance; sambungan diarahkan ke IP:port instance yang dipilih.
+     * Membuka jendela terminal (konsol) real time untuk satu instance SIMRS
+     * (kode_klien). Sambungan diarahkan ke IP:port instance tersebut.
      */
-    private void bukaTerminal(String device) {
-        String[] dipilih = pilihInstance(device, "port_terminal", "Terminal");
+    private void bukaTerminal(String kode) {
+        String[] dipilih = pilihInstance(kode, "port_terminal", "Terminal");
         if (dipilih == null) {
             return;
         }
@@ -1233,11 +1238,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
     /**
      * Membuka jendela remote desktop (melihat sekaligus mengendalikan layar) untuk
-     * satu komputer. Bila PC menjalankan beberapa instance SIMRS, user diminta
-     * memilih salah satu instance.
+     * satu instance SIMRS (kode_klien).
      */
-    private void bukaLayar(String device) {
-        String[] dipilih = pilihInstance(device, "port_layar", "Remote Desktop");
+    private void bukaLayar(String kode) {
+        String[] dipilih = pilihInstance(kode, "port_layar", "Remote Desktop");
         if (dipilih == null) {
             return;
         }
@@ -1312,76 +1316,57 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     }
 
     /**
-     * Meminta user memilih satu instance SIMRS pada sebuah komputer (bila lebih
-     * dari satu), lalu mengembalikan datanya beserta port yang diminta.
+     * Mengambil data satu instance SIMRS (kode_klien unik) beserta port yang
+     * diminta, lalu mengembalikannya siap dipakai membuka sambungan.
      *
+     * @param kode kode instance (kode_klien) baris yang dipilih di dashboard.
      * @param kolomPort nama kolom port pada tabel heartbeat (mis. port_terminal, port_layar).
      * @return larik {kode_klien, username, alamat_ip, port, namaKomputer}, atau null
-     *         bila tidak ada instance aktif / dibatalkan / IP-port belum tersedia.
+     *         bila instance tidak aktif / IP-port belum tersedia.
      */
-    private String[] pilihInstance(String device, String kolomPort, String judul) {
-        int model = cariBarisDevice(device);
-        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : device;
+    private String[] pilihInstance(String kode, String kolomPort, String judul) {
+        int model = cariBarisKode(kode);
+        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
 
-        // Kumpulkan semua instance aktif pada PC ini beserta port yang diminta.
         java.util.List<String[]> daftarInstance = new java.util.ArrayList<>();
         try (PreparedStatement q = koneksi.prepareStatement(
-                "select kode_klien,username,alamat_ip," + kolomPort + " from rsudsy_super_admin "
-              + "where coalesce(device_id,kode_klien)=? "
-              + "and waktu_aktif >= timestampadd(second,-90,current_timestamp) "
-              + "order by username")) {
+                "select kode_klien,username,alamat_ip,coalesce(device_id,kode_klien) as kode_device," + kolomPort
+              + " from rsudsy_super_admin "
+              + "where kode_klien=? "
+              + "and waktu_aktif >= timestampadd(second,-90,current_timestamp)")) {
             q.setQueryTimeout(10);
-            q.setString(1, device);
+            q.setString(1, kode);
             try (ResultSet row = q.executeQuery()) {
                 while (row.next()) {
                     daftarInstance.add(new String[]{
                         row.getString("kode_klien"),
                         row.getString("username"),
                         row.getString("alamat_ip"),
+                        row.getString("kode_device"),
                         String.valueOf(row.getInt(kolomPort))
                     });
                 }
             }
         } catch (Exception exception) {
-            DlgPesan.galat(this, judul, "Gagal memuat daftar instance: " + exception.getMessage());
+            DlgPesan.galat(this, judul, "Gagal memuat data instance: " + exception.getMessage());
             return null;
         }
         if (daftarInstance.isEmpty()) {
-            DlgPesan.peringatan(this, judul, "Tidak ada instance aktif pada \"" + nama + "\".");
+            DlgPesan.peringatan(this, judul, "Instance \"" + nama + "\" tidak aktif.");
             return null;
         }
 
         String[] dipilih = daftarInstance.get(0);
-        if (daftarInstance.size() > 1) {
-            String[] opsi = new String[daftarInstance.size()];
-            for (int i = 0; i < daftarInstance.size(); i++) {
-                String[] instance = daftarInstance.get(i);
-                opsi[i] = instance[1] + "  (PID " + pidDariKode(instance[0]) + ", port " + instance[3] + ")";
-            }
-            String pilih = DlgPesan.pilihOpsi(this, "Pilih Instance",
-                    "Komputer \"" + nama + "\" menjalankan " + daftarInstance.size()
-                  + " instance SIMRS. Pilih instance yang ingin dibuka:", opsi);
-            if (pilih == null) {
-                return null;
-            }
-            for (int i = 0; i < opsi.length; i++) {
-                if (opsi[i].equals(pilih)) {
-                    dipilih = daftarInstance.get(i);
-                    break;
-                }
-            }
-        }
-
         String ip = dipilih[2] == null ? "" : dipilih[2].trim();
         int port;
         try {
-            port = Integer.parseInt(dipilih[3]);
+            port = Integer.parseInt(dipilih[4]);
         } catch (Exception exception) {
             port = 0;
         }
-        // Bila PC yang dipilih adalah PC ini sendiri, sambung lewat loopback agar
+        // Bila instance yang dipilih ada di PC ini sendiri, sambung lewat loopback agar
         // selalu berhasil tanpa bergantung pada alamat IP LAN atau aturan firewall.
-        if (adalahPcSendiri(device, ip)) {
+        if (adalahPcSendiri(dipilih[3], ip)) {
             ip = "127.0.0.1";
         }
         if (ip.isEmpty() || "null".equals(ip) || port <= 0) {
@@ -1402,10 +1387,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         return (posisi >= 0 && posisi + 1 < kode.length()) ? kode.substring(posisi + 1) : kode;
     }
 
-    /** Menampilkan spesifikasi perangkat (versi Windows, RAM, prosesor) satu komputer. */
-    private void tampilSpesifikasi(String device) {
-        int model = cariBarisDevice(device);
-        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : device;
+    /** Menampilkan spesifikasi perangkat (versi Windows, RAM, prosesor) satu instance. */
+    private void tampilSpesifikasi(String kode) {
+        int model = cariBarisKode(kode);
+        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
         String userWindows = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_USER_WINDOWS)) : "";
         String user = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_USER)) : "";
         String ip = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_IP)) : "";
@@ -1416,9 +1401,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         String prosesor = "";
         try (PreparedStatement q = koneksi.prepareStatement(
                 "select os_windows,ram,prosesor from rsudsy_super_admin "
-              + "where coalesce(device_id,kode_klien)=? limit 1")) {
+              + "where kode_klien=? limit 1")) {
             q.setQueryTimeout(10);
-            q.setString(1, device);
+            q.setString(1, kode);
             try (ResultSet row = q.executeQuery()) {
                 if (row.next()) {
                     windows = row.getString("os_windows");
@@ -1445,10 +1430,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         return (nilai == null || nilai.trim().isEmpty()) ? cadangan : nilai.trim();
     }
 
-    /** Mengecek koneksi satu baris: ping IP + status heartbeat terakhir. */
-    private void cekKoneksi(String device) {
-        int model = cariBarisDevice(device);
-        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : device;
+    /** Mengecek koneksi satu instance: ping IP + status heartbeat terakhir. */
+    private void cekKoneksi(String kode) {
+        int model = cariBarisKode(kode);
+        String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
         String ip = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_IP)) : "";
         String user = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_USER)) : "";
         String versi = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_VERSI)) : "";
@@ -1705,9 +1690,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
      * (nama + rentang IP) atau menghapusnya. Nilai awal diisi dari alamat IP
      * baris sehingga grup dapat ditambahkan langsung dari baris terkait.
      */
-    private void aturGrup(String device) {
-        int model = cariBarisDevice(device);
-        String namaPc = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : device;
+    private void aturGrup(String kode) {
+        int model = cariBarisKode(kode);
+        String namaPc = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
         String alamatIp = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_IP)) : "";
         String ipAwalBaris = alamatIp == null ? "" : alamatIp.trim();
         Object grupTerpilih = model >= 0 ? tabMode.getValueAt(model, KOLOM_GRUP) : null;
@@ -1822,9 +1807,24 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         }
     }
 
+    /** Mencari baris berdasarkan identitas device (dipakai fitur tingkat PC). */
     private int cariBarisDevice(String device) {
         for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
             if (device.equals(String.valueOf(tabMode.getValueAt(baris, KOLOM_DEVICE)))) {
+                return baris;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Mencari baris berdasarkan kode instance (kode_klien). Kode ini unik per
+     * instance, sehingga selalu menunjuk baris yang benar-benar diklik — berbeda
+     * dengan device_id yang bisa dipakai bersama beberapa baris/PC.
+     */
+    private int cariBarisKode(String kode) {
+        for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
+            if (kode.equals(String.valueOf(tabMode.getValueAt(baris, KOLOM_KODE)))) {
                 return baris;
             }
         }
