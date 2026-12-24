@@ -55,6 +55,9 @@ public final class SuperAdminClient {
     private volatile boolean spesifikasiSiap;
     private volatile String username = "";
     private volatile boolean aktif;
+    private volatile Runnable aksiLogout;
+    private boolean baselinePesanDimuat;
+    private long pesanTerakhir;
 
     /**
      * @param deviceId identitas komputer (tanpa PID). Nomor proses ditambahkan
@@ -104,6 +107,8 @@ public final class SuperAdminClient {
         this.versi = bacaVersi();
         this.namaPc = namaKomputer();
         this.alamatIp = pilihAlamatIp();
+        baselinePesanDimuat = false;
+        pesanTerakhir = 0;
         aktif = true;
         timer.start();
         siklus();
