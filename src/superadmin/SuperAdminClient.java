@@ -51,6 +51,11 @@ public final class SuperAdminClient {
     private volatile boolean spesifikasiSiap;
     private volatile String username = "";
     private volatile boolean aktif;
+    /**
+     * Aksi logout yang dijalankan saat dashboard Super Admin meminta "LOGOUT".
+     * Diisi oleh frmUtama agar klien dapat mengembalikan sesi ke layar login.
+     */
+    private volatile Runnable aksiLogout;
 
     /**
      * @param deviceId identitas komputer (tanpa PID). Nomor proses ditambahkan
@@ -103,6 +108,14 @@ public final class SuperAdminClient {
         aktif = true;
         timer.start();
         siklus();
+    }
+
+    /**
+     * Menetapkan aksi logout yang dijalankan saat dashboard meminta "LOGOUT".
+     * Aksi dipanggil di Event Dispatch Thread (EDT) karena menyentuh UI.
+     */
+    public void setAksiLogout(Runnable aksi) {
+        this.aksiLogout = aksi;
     }
 
     /** Nama komputer ini untuk ditampilkan di dashboard. */
@@ -261,7 +274,8 @@ public final class SuperAdminClient {
                             }
                         }
                     }
-                    if ("RESTART".equals(perintah) || "TUTUP".equals(perintah) || "REUPDATE".equals(perintah)) {
+                    if ("RESTART".equals(perintah) || "TUTUP".equals(perintah)
+                            || "REUPDATE".equals(perintah) || "LOGOUT".equals(perintah)) {
                         try (PreparedStatement q = c.prepareStatement(
                                 "update rsudsy_super_admin set perintah='' where kode_klien=? and perintah=?")) {
                             q.setQueryTimeout(5);
@@ -279,6 +293,11 @@ public final class SuperAdminClient {
                     SwingUtilities.invokeLater(SuperAdminClient::tutupAplikasi);
                 } else if ("REUPDATE".equals(perintah)) {
                     SwingUtilities.invokeLater(SuperAdminClient::reupdateAplikasi);
+                } else if ("LOGOUT".equals(perintah)) {
+                    Runnable logout = aksiLogout;
+                    if (logout != null) {
+                        SwingUtilities.invokeLater(logout);
+                    }
                 }
                 return null;
             }

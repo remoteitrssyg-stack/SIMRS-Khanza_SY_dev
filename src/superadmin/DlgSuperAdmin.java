@@ -1036,6 +1036,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         SubMenu kontrol = new SubMenu("Kontrol Aplikasi", new Color(0xF59E0B));
         kontrol.add(itemPerangkat("Restart Aplikasi", kode, "RESTART", new Color(0xF59E0B)));
         kontrol.add(itemPerangkat("Reupdate Aplikasi", kode, "REUPDATE", new Color(0x6366F1)));
+        kontrol.add(itemPerangkat("Logout User", kode, "LOGOUT", new Color(0x0EA5E9)));
         kontrol.add(itemPerangkat("Tutup Paksa", kode, "TUTUP", new Color(0xEF4444)));
         menu.add(kontrol);
 
@@ -1184,11 +1185,18 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         String nama = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_NAMA)) : kode;
         String user = model >= 0 ? String.valueOf(tabMode.getValueAt(model, KOLOM_USER)) : "";
         String target = (user == null || user.trim().isEmpty()) ? nama : nama + " (" + user + ")";
-        String pesan = "REUPDATE".equals(perintah)
-                ? "Paksa pembaruan ulang (reupdate) pada instance \"" + target + "\"?\n"
-                + "Versi lokal akan diturunkan dan aplikasi ditutup.\n"
-                + "Saat user membuka aplikasi kembali, pembaruan akan berjalan otomatis."
-                : labelAksi(perintah) + " instance \"" + target + "\"?";
+        String pesan;
+        if ("REUPDATE".equals(perintah)) {
+            pesan = "Paksa pembaruan ulang (reupdate) pada instance \"" + target + "\"?\n"
+                    + "Versi lokal akan diturunkan dan aplikasi ditutup.\n"
+                    + "Saat user membuka aplikasi kembali, pembaruan akan berjalan otomatis.";
+        } else if ("LOGOUT".equals(perintah)) {
+            pesan = "Logout user pada instance \"" + target + "\"?\n"
+                    + "Sesi user akan diputus dan kembali ke layar login SIMRS.\n"
+                    + "Aplikasi tetap terbuka; user perlu login ulang untuk melanjutkan.";
+        } else {
+            pesan = labelAksi(perintah) + " instance \"" + target + "\"?";
+        }
         if (!DlgPesan.konfirmasi(this, "Konfirmasi", pesan, "Lanjutkan")) {
             return;
         }
@@ -1217,6 +1225,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         }
         if ("REUPDATE".equals(perintah)) {
             return "Paksa pembaruan ulang";
+        }
+        if ("LOGOUT".equals(perintah)) {
+            return "Logout";
         }
         return "Tutup paksa";
     }
