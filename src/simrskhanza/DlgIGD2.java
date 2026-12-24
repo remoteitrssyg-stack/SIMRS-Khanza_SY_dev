@@ -180,6 +180,9 @@ import surat.SuratTidakHamil;
  * @author dosen
  */
 public final class DlgIGD2 extends javax.swing.JDialog {
+    private static final int DURASI_ANIMASI_INPUT_MS = 180;
+    private Timer animasiPanelInput;
+    private boolean animasiPanelInputAktif;
     private javax.swing.JMenuItem MnLaporanTindakan;
     private final DefaultTableModel tabMode;
     private final Set<String> noRawatBelumResume = new HashSet<>();
@@ -509,6 +512,7 @@ public final class DlgIGD2 extends javax.swing.JDialog {
         
         ChkInput.setSelected(false);
         isForm(); 
+        animasiPanelInputAktif = true;
         
         DlgCatatan.setSize(595,34);
         
@@ -11994,17 +11998,46 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
     }
     
     private void isForm(){
-        if(ChkInput.isSelected()==true){
-            ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,188));
-            FormInput.setVisible(true);      
-            ChkInput.setVisible(true);
-        }else if(ChkInput.isSelected()==false){           
-            ChkInput.setVisible(false);            
-            PanelInput.setPreferredSize(new Dimension(WIDTH,64));
-            FormInput.setVisible(false);      
-            ChkInput.setVisible(true);
+        boolean buka = ChkInput.isSelected();
+        int tinggiTujuan = buka ? 188 : 20;
+        if(animasiPanelInput != null){
+            animasiPanelInput.stop();
+            animasiPanelInput = null;
         }
+
+        int tinggiAwal = PanelInput.getPreferredSize().height;
+        if(buka){
+            FormInput.setVisible(true);
+        }
+        if(!animasiPanelInputAktif || tinggiAwal == tinggiTujuan){
+            PanelInput.setPreferredSize(new Dimension(WIDTH,tinggiTujuan));
+            FormInput.setVisible(buka);
+            PanelInput.revalidate();
+            PanelInput.repaint();
+            return;
+        }
+
+        long waktuMulai = System.nanoTime();
+        animasiPanelInput = new Timer(15, evt -> {
+            double progres = Math.min(1.0,
+                    (System.nanoTime() - waktuMulai) / (DURASI_ANIMASI_INPUT_MS * 1_000_000.0));
+            double halus = progres * progres * (3.0 - 2.0 * progres);
+            int tinggi = (int) Math.round(tinggiAwal + (tinggiTujuan - tinggiAwal) * halus);
+            PanelInput.setPreferredSize(new Dimension(WIDTH,tinggi));
+            PanelInput.revalidate();
+
+            if(progres >= 1.0){
+                ((Timer) evt.getSource()).stop();
+                animasiPanelInput = null;
+                PanelInput.setPreferredSize(new Dimension(WIDTH,tinggiTujuan));
+                if(!buka){
+                    FormInput.setVisible(false);
+                }
+                PanelInput.revalidate();
+                PanelInput.repaint();
+            }
+        });
+        animasiPanelInput.start();
     }
     
     public void isCek(){

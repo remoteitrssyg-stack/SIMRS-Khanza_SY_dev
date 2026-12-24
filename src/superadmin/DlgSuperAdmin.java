@@ -12,6 +12,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
@@ -39,12 +40,14 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTable;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.WindowConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableRowSorter;
 
 /**
  * Dashboard Super Administrator (tampilan modern).
@@ -99,11 +102,16 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
     private final DefaultTableModel tabMode;
     private final JTable tbKlien;
+    private final TableRowSorter<DefaultTableModel> sortirKlien;
     private final JScrollPane scrollKlien;
     private final DefaultTableModel tabGrupMode;
     private final JTable tbGrup;
     private final JScrollPane scrollGrup;
     private final JLabel lblJumlah = new JLabel();
+    private JTextField txtCariKlien;
+    private String ringkasanKlien;
+    private JComboBox<PenerimaPesan> cmbPenerimaPesan;
+    private JTextArea txtPesanSistem;
     private final Connection koneksi = koneksiDB.condb();
     private final SimpleDateFormat formatWaktu = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
     private javax.swing.Timer timerRefresh;
@@ -164,6 +172,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
             }
         };
         tbKlien = new JTable(tabMode);
+        sortirKlien = new TableRowSorter<>(tabMode);
+        tbKlien.setRowSorter(sortirKlien);
         siapkanTabel();
         pasangMenuBaris();
 
@@ -184,6 +194,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         JPanel konten = new JPanel(new BorderLayout());
         konten.setOpaque(false);
         konten.setBorder(BorderFactory.createEmptyBorder(16, 18, 6, 18));
+        konten.add(buatBarisPencarianKlien(), BorderLayout.NORTH);
         konten.add(kartu, BorderLayout.CENTER);
 
         // Tab GENERAL: tampilan pemantauan komputer beserta tombol aksinya.
@@ -212,6 +223,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tabUtama.setBackground(WARNA_LATAR);
         tabUtama.addTab("GENERAL", panelUmum);
         tabUtama.addTab("SETTING", buatPanelSetting());
+        final JPanel panelInformasi = buatPanelInformasi();
+        tabUtama.addTab("SISTEM INFORMASI", panelInformasi);
         final JPanel panelMonitoring = buatPanelMonitoring();
         tabUtama.addTab("MONITORING", panelMonitoring);
         // Pratinjau layar hanya berjalan saat tab MONITORING dibuka, agar tidak ada
@@ -224,6 +237,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                     segarkanMonitor();
                     mulaiMonitorOtomatis();
                 }
+            } else if (tabUtama.getSelectedComponent() == panelInformasi) {
+                perbaruiDaftarPenerimaPesan();
             } else {
                 hentikanMonitorOtomatis();
                 bersihkanMonitor();
@@ -411,6 +426,75 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         return header;
     }
 
+    /** Pencarian cepat pada kolom-kolom yang terlihat di daftar komputer aktif. */
+    private JPanel buatBarisPencarianKlien() {
+        JLabel judul = new JLabel("Daftar komputer aktif");
+        judul.setFont(F_TOMBOL_BESAR);
+        judul.setForeground(WARNA_TEKS);
+
+        JLabel petunjuk = new JLabel("Cari nama PC, user, alamat IP, atau grup");
+        petunjuk.setFont(F_SUB);
+        petunjuk.setForeground(WARNA_TEKS_LEMBUT);
+
+        JPanel keterangan = new JPanel();
+        keterangan.setOpaque(false);
+        keterangan.setLayout(new BoxLayout(keterangan, BoxLayout.Y_AXIS));
+        keterangan.add(judul);
+        keterangan.add(Box.createVerticalStrut(2));
+        keterangan.add(petunjuk);
+
+        txtCariKlien = new JTextField();
+        txtCariKlien.setFont(F_TABEL);
+        txtCariKlien.setToolTipText("Cari nama PC, user, alamat IP, versi, status, waktu, atau grup");
+        txtCariKlien.setPreferredSize(new Dimension(340, 36));
+        txtCariKlien.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(WARNA_GARIS),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        txtCariKlien.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent evt) {
+                terapkanPencarianKlien();
+            }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent evt) {
+                terapkanPencarianKlien();
+            }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent evt) {
+                terapkanPencarianKlien();
+            }
+        });
+
+        JPanel baris = new JPanel(new BorderLayout(16, 0));
+        baris.setOpaque(false);
+        baris.setBorder(BorderFactory.createEmptyBorder(0, 2, 10, 2));
+        baris.add(keterangan, BorderLayout.WEST);
+        baris.add(txtCariKlien, BorderLayout.EAST);
+        return baris;
+    }
+
+    private void terapkanPencarianKlien() {
+        String teks = txtCariKlien.getText().trim();
+        if (teks.isEmpty()) {
+            sortirKlien.setRowFilter(null);
+        } else {
+            sortirKlien.setRowFilter(javax.swing.RowFilter.regexFilter(
+                    "(?i)" + java.util.regex.Pattern.quote(teks),
+                    KOLOM_NAMA, KOLOM_USER, KOLOM_NAMA_LENGKAP, KOLOM_USER_WINDOWS,
+                    KOLOM_IP, KOLOM_VERSI, KOLOM_STATUS, KOLOM_WAKTU, KOLOM_GRUP));
+        }
+        perbaruiRingkasanKlien();
+    }
+
+    private void perbaruiRingkasanKlien() {
+        if (ringkasanKlien == null) {
+            return;
+        }
+        if (txtCariKlien != null && !txtCariKlien.getText().trim().isEmpty()) {
+            lblJumlah.setText("Menampilkan " + tbKlien.getRowCount() + " dari "
+                    + tabMode.getRowCount() + " instance aktif");
+        } else {
+            lblJumlah.setText(ringkasanKlien);
+        }
+    }
+
     private JPanel buatFooter() {
         TombolBulat btnRefresh = new TombolBulat("Refresh", Color.WHITE, WARNA_TEKS_LEMBUT, new Color(0xCBD5E1));
         TombolBulat btnRestartSemua = new TombolBulat("Restart Semua", new Color(0xF59E0B), Color.WHITE, null);
@@ -478,6 +562,164 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         panel.add(kepalaSetting, BorderLayout.NORTH);
         panel.add(kartu, BorderLayout.CENTER);
         return panel;
+    }
+
+    /** Panel pengiriman informasi kepada satu instance atau seluruh user aktif. */
+    private JPanel buatPanelInformasi() {
+        JLabel judul = new JLabel("Kirim Informasi Sistem");
+        judul.setFont(F_JUDUL.deriveFont(15f));
+        judul.setForeground(WARNA_HEADER);
+        JLabel petunjuk = new JLabel("Pilih satu user aktif atau semua user aktif. Notifikasi muncul di aplikasi SIMRS dalam sekitar 5 detik.");
+        petunjuk.setFont(F_SUB);
+        petunjuk.setForeground(WARNA_TEKS_LEMBUT);
+
+        JPanel kepala = new JPanel();
+        kepala.setOpaque(false);
+        kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
+        kepala.add(judul);
+        kepala.add(Box.createVerticalStrut(4));
+        kepala.add(petunjuk);
+
+        cmbPenerimaPesan = new JComboBox<>();
+        cmbPenerimaPesan.setFont(F_TABEL);
+        cmbPenerimaPesan.setPreferredSize(new Dimension(520, 36));
+
+        txtPesanSistem = new JTextArea(8, 50);
+        txtPesanSistem.setFont(F_TABEL);
+        txtPesanSistem.setLineWrap(true);
+        txtPesanSistem.setWrapStyleWord(true);
+        txtPesanSistem.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        JScrollPane scrollPesan = new JScrollPane(txtPesanSistem);
+        scrollPesan.setBorder(BorderFactory.createLineBorder(WARNA_GARIS));
+
+        TombolBulat btnKirim = new TombolBulat("Kirim Notifikasi", WARNA_HEADER, Color.WHITE, null);
+        btnKirim.setFont(F_TOMBOL_BESAR);
+        btnKirim.setBorder(BorderFactory.createEmptyBorder(8, 20, 8, 20));
+        btnKirim.addActionListener((ActionEvent evt) -> kirimPesanSistem());
+
+        JPanel formulir = new JPanel(new GridBagLayout());
+        formulir.setOpaque(false);
+        formulir.setBorder(BorderFactory.createEmptyBorder(16, 2, 8, 2));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = 0;
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 6, 0);
+        formulir.add(new JLabel("Penerima"), c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 14, 0);
+        formulir.add(cmbPenerimaPesan, c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 6, 0);
+        formulir.add(new JLabel("Isi informasi"), c);
+        c.gridy++;
+        c.fill = GridBagConstraints.BOTH;
+        c.weighty = 1;
+        c.insets = new Insets(0, 0, 12, 0);
+        formulir.add(scrollPesan, c);
+        c.gridy++;
+        c.fill = GridBagConstraints.NONE;
+        c.anchor = GridBagConstraints.EAST;
+        c.weighty = 0;
+        c.insets = new Insets(0, 0, 0, 0);
+        formulir.add(btnKirim, c);
+
+        Kartu kartu = new Kartu(new BorderLayout());
+        kartu.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        kartu.add(formulir, BorderLayout.CENTER);
+
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(WARNA_LATAR);
+        panel.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        panel.add(kepala, BorderLayout.NORTH);
+        panel.add(kartu, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void perbaruiDaftarPenerimaPesan() {
+        if (cmbPenerimaPesan == null) {
+            return;
+        }
+        String kodeTerpilih = null;
+        PenerimaPesan sebelumnya = (PenerimaPesan) cmbPenerimaPesan.getSelectedItem();
+        if (sebelumnya != null) {
+            kodeTerpilih = sebelumnya.kodeKlien;
+        }
+        cmbPenerimaPesan.removeAllItems();
+        cmbPenerimaPesan.addItem(new PenerimaPesan(null, "Semua user aktif"));
+        for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
+            String kode = String.valueOf(tabMode.getValueAt(baris, KOLOM_KODE));
+            String nama = String.valueOf(tabMode.getValueAt(baris, KOLOM_NAMA));
+            String user = String.valueOf(tabMode.getValueAt(baris, KOLOM_USER));
+            String ip = String.valueOf(tabMode.getValueAt(baris, KOLOM_IP));
+            String label = nama + " - " + user + " (" + ip + ")";
+            PenerimaPesan penerima = new PenerimaPesan(kode, label);
+            cmbPenerimaPesan.addItem(penerima);
+            if (kode.equals(kodeTerpilih)) {
+                cmbPenerimaPesan.setSelectedItem(penerima);
+            }
+        }
+    }
+
+    private void kirimPesanSistem() {
+        PenerimaPesan penerima = (PenerimaPesan) cmbPenerimaPesan.getSelectedItem();
+        String pesan = txtPesanSistem.getText().trim();
+        if (penerima == null) {
+            DlgPesan.peringatan(this, "Informasi Sistem", "Daftar penerima belum tersedia.");
+            return;
+        }
+        if (pesan.isEmpty()) {
+            DlgPesan.peringatan(this, "Informasi Sistem", "Isi pesan wajib ditulis.");
+            txtPesanSistem.requestFocusInWindow();
+            return;
+        }
+        String tujuan = penerima.kodeKlien == null
+                ? "semua user yang sedang aktif"
+                : penerima.label;
+        if (!DlgPesan.konfirmasi(this, "Kirim Notifikasi",
+                "Kirim informasi kepada " + tujuan + "?")) {
+            return;
+        }
+
+        String sql = penerima.kodeKlien == null
+                ? "insert into rsudsy_super_admin_pesan (kode_klien,pengirim,pesan) "
+                  + "select kode_klien,?,? from rsudsy_super_admin "
+                  + "where waktu_aktif >= timestampadd(second,-90,current_timestamp)"
+                : "insert into rsudsy_super_admin_pesan (kode_klien,pengirim,pesan) "
+                  + "select kode_klien,?,? from rsudsy_super_admin "
+                  + "where kode_klien=? and waktu_aktif >= timestampadd(second,-90,current_timestamp)";
+        try {
+            pastikanTabelPesan();
+            try (PreparedStatement hapusLama = koneksi.prepareStatement(
+                    "delete from rsudsy_super_admin_pesan "
+                  + "where waktu_kirim < timestampadd(day,-30,current_timestamp)")) {
+                hapusLama.setQueryTimeout(10);
+                hapusLama.executeUpdate();
+            }
+            try (PreparedStatement q = koneksi.prepareStatement(sql)) {
+                q.setQueryTimeout(10);
+                q.setString(1, akses.getkode());
+                q.setString(2, pesan);
+                if (penerima.kodeKlien != null) {
+                    q.setString(3, penerima.kodeKlien);
+                }
+                int jumlah = q.executeUpdate();
+                if (jumlah == 0) {
+                    DlgPesan.peringatan(this, "Informasi Sistem",
+                            "Tidak ada penerima aktif. Perbarui daftar user lalu coba lagi.");
+                    tampilKlien();
+                    return;
+                }
+                txtPesanSistem.setText("");
+                DlgPesan.sukses(this, "Informasi Sistem",
+                        "Notifikasi masuk antrean untuk " + jumlah + " user aktif.");
+            }
+        } catch (Exception exception) {
+            DlgPesan.galat(this, "Informasi Sistem",
+                    "Gagal mengirim notifikasi: " + exception.getMessage());
+        }
     }
 
     /** Menata tampilan tabel grup pada tab SETTING. */
@@ -845,7 +1087,6 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         tbKlien.setSelectionBackground(WARNA_SELEKSI);
         tbKlien.setSelectionForeground(WARNA_TEKS);
         tbKlien.setFillsViewportHeight(true);
-        tbKlien.setAutoCreateRowSorter(true);
         tbKlien.setRowSelectionAllowed(true);
         tbKlien.getTableHeader().setReorderingAllowed(false);
         tbKlien.getTableHeader().setPreferredSize(new Dimension(0, 38));
@@ -959,8 +1200,10 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         for (Object[] isi : baris) {
             tabMode.addRow(isi);
         }
-        lblJumlah.setText("Total: " + baris.size() + " instance aktif (terhubung)"
-                + catatanGrup(daftarGrup));
+        perbaruiDaftarPenerimaPesan();
+        ringkasanKlien = "Total: " + baris.size() + " instance aktif (terhubung)"
+                + catatanGrup(daftarGrup);
+        perbaruiRingkasanKlien();
     }
 
     /** Ringkasan jumlah baris per grup untuk ditampilkan pada label bawah tabel. */
@@ -1491,6 +1734,20 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         }
     }
 
+    /** Membuat antrean notifikasi sistem bila belum tersedia. */
+    private void pastikanTabelPesan() throws Exception {
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.setQueryTimeout(10);
+            st.executeUpdate("create table if not exists rsudsy_super_admin_pesan ("
+                    + "id bigint not null auto_increment primary key,"
+                    + "kode_klien varchar(64) not null,"
+                    + "pengirim varchar(100) not null,"
+                    + "pesan text not null,"
+                    + "waktu_kirim datetime not null default current_timestamp,"
+                    + "key idx_super_admin_pesan_klien (kode_klien,id))");
+        }
+    }
+
     /**
      * Menghapus riwayat heartbeat yang sudah lama agar tabel rsudsy_super_admin
      * tidak menumpuk. Identitas device tetap tersimpan di rsudsy_super_admin_device,
@@ -1840,6 +2097,20 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
     private static javax.swing.border.Border garisBaris() {
         return BorderFactory.createMatteBorder(0, 0, 1, 0, WARNA_GARIS);
+    }
+
+    private static final class PenerimaPesan {
+        private final String kodeKlien;
+        private final String label;
+
+        PenerimaPesan(String kodeKlien, String label) {
+            this.kodeKlien = kodeKlien;
+            this.label = label;
+        }
+
+        @Override public String toString() {
+            return label;
+        }
     }
 
     /** Panel putih dengan sudut membulat dan bayangan halus. */

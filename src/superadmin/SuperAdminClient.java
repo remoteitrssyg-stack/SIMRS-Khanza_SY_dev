@@ -13,10 +13,14 @@ import java.net.NetworkInterface;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Locale;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.JTextArea;
 import javax.swing.Timer;
 
 /**
@@ -24,7 +28,7 @@ import javax.swing.Timer;
  *
  * Tiap instansi SIMRS yang sedang login akan:
  *  - menulis identitas PC (nama, IP) + user aktif ke tabel rsudsy_super_admin (heartbeat),
- *  - membaca perintah RESTART / TUTUP yang ditujukan untuk PC ini, lalu menjalankannya.
+ *  - membaca perintah administrasi dan notifikasi yang ditujukan untuk instance ini.
  *
  * Dipakai oleh frmUtama saat sesi login mulai/berakhir.
  */
@@ -51,6 +55,8 @@ public final class SuperAdminClient {
     private volatile boolean spesifikasiSiap;
     private volatile String username = "";
     private volatile boolean aktif;
+    private long pesanTerakhir;
+    private boolean baselinePesanDimuat;
 
     /**
      * @param deviceId identitas komputer (tanpa PID). Nomor proses ditambahkan
@@ -225,6 +231,7 @@ public final class SuperAdminClient {
                     spesifikasiSiap = true;
                 }
                 String perintah = "";
+                List<String[]> pesanDiterima = new ArrayList<>();
                 try (Connection c = koneksiDB.condbPengamanLogin()) {
                     pastikanTabel(c);
                     daftarkanDevice(c);
@@ -250,6 +257,11 @@ public final class SuperAdminClient {
                         q.setInt(12, LayarBroadcaster.getPort());
                         q.executeUpdate();
                     }
+                    try {
+                        muatPesanSistem(c, pesanDiterima);
+                    } catch (Exception exception) {
+                        System.err.println("Gagal memeriksa notifikasi sistem: " + exception.getMessage());
+                    }
                     try (PreparedStatement q = c.prepareStatement(
                             "select perintah from rsudsy_super_admin where kode_klien=?")) {
                         q.setQueryTimeout(5);
@@ -271,7 +283,10 @@ public final class SuperAdminClient {
                         }
                     }
                 } catch (Exception exception) {
-                    return null; // Diamkan; akan dicoba lagi pada siklus berikutnya.
+                    System.err.println("Gagal memperbarui heartbeat Super Admin: " + exception.getMessage());
+                }
+                for (String[] pesan : pesanDiterima) {
+                    SwingUtilities.invokeLater(() -> tampilkanPesanSistem(pesan[0], pesan[1]));
                 }
                 if ("RESTART".equals(perintah)) {
                     SwingUtilities.invokeLater(SuperAdminClient::restartAplikasi);
@@ -287,6 +302,58 @@ public final class SuperAdminClient {
             }
         };
         worker.execute();
+    }
+
+    /**
+     * Mengambil notifikasi baru yang ditujukan khusus ke instance ini. Pesan
+     * lama dilewati pada siklus pertama agar user yang baru login tidak melihat
+     * kembali notifikasi dari sesi sebelumnya.
+     */
+    private void muatPesanSistem(Connection c, List<String[]> hasil) throws Exception {
+        if (!baselinePesanDimuat) {
+            try (PreparedStatement q = c.prepareStatement(
+                    "select coalesce(max(id),0) from rsudsy_super_admin_pesan where kode_klien=?")) {
+                q.setQueryTimeout(5);
+                q.setString(1, kodeKlien);
+                try (ResultSet row = q.executeQuery()) {
+                    if (row.next()) {
+                        pesanTerakhir = row.getLong(1);
+                    }
+                }
+            }
+            baselinePesanDimuat = true;
+            return;
+        }
+
+        long idTerbaru = pesanTerakhir;
+        List<String[]> pesanBaru = new ArrayList<>();
+        try (PreparedStatement q = c.prepareStatement(
+                "select id,pengirim,pesan from rsudsy_super_admin_pesan "
+              + "where kode_klien=? and id>? order by id")) {
+            q.setQueryTimeout(5);
+            q.setString(1, kodeKlien);
+            q.setLong(2, pesanTerakhir);
+            try (ResultSet row = q.executeQuery()) {
+                while (row.next()) {
+                    pesanBaru.add(new String[]{row.getString("pengirim"), row.getString("pesan")});
+                    idTerbaru = row.getLong("id");
+                }
+            }
+        }
+        pesanTerakhir = idTerbaru;
+        hasil.addAll(pesanBaru);
+    }
+
+    private static void tampilkanPesanSistem(String pengirim, String pesan) {
+        JTextArea isi = new JTextArea(pesan == null ? "" : pesan, 8, 42);
+        isi.setEditable(false);
+        isi.setLineWrap(true);
+        isi.setWrapStyleWord(true);
+        isi.setBackground(java.awt.Color.WHITE);
+        isi.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
+        JOptionPane.showMessageDialog(null, isi,
+                "Informasi Sistem - " + (pengirim == null ? "Administrator" : pengirim),
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Membuat tabel bila belum ada, lalu menambah kolom baru pada tabel lama (tanpa menghapus data). */
@@ -335,6 +402,19 @@ public final class SuperAdminClient {
             q.executeUpdate();
         } catch (Exception exception) {
             // Abaikan bila akun tidak berhak membuat tabel.
+        }
+        try (PreparedStatement q = c.prepareStatement(
+                "create table if not exists rsudsy_super_admin_pesan ("
+              + "id bigint not null auto_increment primary key,"
+              + "kode_klien varchar(64) not null,"
+              + "pengirim varchar(100) not null,"
+              + "pesan text not null,"
+              + "waktu_kirim datetime not null default current_timestamp,"
+              + "key idx_super_admin_pesan_klien (kode_klien,id))")) {
+            q.setQueryTimeout(5);
+            q.executeUpdate();
+        } catch (Exception exception) {
+            // Fitur notifikasi melaporkan kegagalan bila antrean tidak tersedia.
         }
     }
 

@@ -1,1 +1,3 @@
-java -jar SIMRSKhanzaRSUD-SY.jar
+@echo off
+cd /d "%~dp0"
+java -jar "%~dp0SIMRSKhanzaRSUD-SY.jar"

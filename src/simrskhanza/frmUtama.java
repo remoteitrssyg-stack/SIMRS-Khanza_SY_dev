@@ -3207,6 +3207,7 @@ public class frmUtama extends javax.swing.JFrame {
         this.startupProgress = startupProgress;
         laporStartup(16, "Membangun antarmuka utama...");
         initComponents();
+        rapikanToolbarKiri();
         laporStartup(45, "Menyiapkan tampilan login dan header...");
         pasangPemilikDialogLogin();
         pasangTemaLoginModern();
@@ -26466,6 +26467,30 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         }
     }
     
+    private void rapikanToolbarKiri() {
+        panelKiri.setBackground(new Color(246, 248, 250));
+        panelKiri.setOpaque(true);
+        panelKiri.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        for (Component komponen : panelKiri.getComponents()) {
+            if (komponen instanceof javax.swing.AbstractButton) {
+                javax.swing.AbstractButton tombol = (javax.swing.AbstractButton) komponen;
+                tombol.setBackground(new Color(0, 0, 0, 0));
+                tombol.setForeground(new Color(45, 55, 65));
+                tombol.setOpaque(false);
+                tombol.setContentAreaFilled(false);
+                tombol.setBorderPainted(false);
+                tombol.setFocusPainted(false);
+            } else if (komponen instanceof javax.swing.JSeparator) {
+                javax.swing.JSeparator pemisah = (javax.swing.JSeparator) komponen;
+                pemisah.setForeground(new Color(205, 213, 222));
+                pemisah.setBorder(null);
+                pemisah.setOpaque(false);
+            }
+        }
+        panelKiri.revalidate();
+        panelKiri.repaint();
+    }
+
     private void setToolbar(){
         if (!menuUtamaSudahLogin) {
             internalFrame1.setSize(new Dimension(PanelUtama.getWidth(),44));

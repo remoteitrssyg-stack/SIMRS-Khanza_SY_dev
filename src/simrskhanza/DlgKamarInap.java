@@ -9823,26 +9823,26 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         if(tabMode.getRowCount()==0){
             JOptionPane.showMessageDialog(null,"Maaf, table masih kosong...!!!!");
             TCari.requestFocus();
-        }else if(norawat.getText().trim().equals("")){
+        }else if(tbKamIn.getSelectedRow()<0){
             JOptionPane.showMessageDialog(null,"Maaf, Silahkan anda pilih dulu pasien...!!!");
             tbKamIn.requestFocus();
         }else{
-            if(tbKamIn.getSelectedRow()>-1){
-                if(Sequel.cariRegistrasi(norawat.getText())>0){
-                    JOptionPane.showMessageDialog(rootPane,"Data billing sudah terverifikasi.\nSilahkan hubungi bagian kasir/keuangan ..!!");
-                    TCari.requestFocus();
-                }else{
-                    Sequel.mengedit("kamar_inap","no_rawat='"+norawat.getText()+"' and kd_kamar='"+kdkamar.getText()+"' and tgl_masuk='"+TIn.getText()+"' and jam_masuk='"+JamMasuk.getText()+"'","stts_pulang='-',tgl_keluar='0000-00-00',jam_keluar='00:00:00'");
-                    if(tabMode.getRowCount()>1){
-                        try {
-                            if(tbKamIn.getValueAt(tbKamIn.getSelectedRow()+1,0).toString().equals("")){
-                                tabMode.removeRow(tbKamIn.getSelectedRow()+1);
-                            }
-                        } catch (Exception e) {
-                        }
-                    }
-                    tabMode.removeRow(tbKamIn.getSelectedRow());
+            int baris=tbKamIn.getSelectedRow();
+            String noRawat=tbKamIn.getValueAt(baris,0).toString();
+            String kdKamar=tbKamIn.getValueAt(baris,19).toString();
+            String tglMasuk=tbKamIn.getValueAt(baris,11).toString();
+            String jamMasuk=tbKamIn.getValueAt(baris,12).toString();
+
+            if(Sequel.cariRegistrasi(noRawat)>0){
+                JOptionPane.showMessageDialog(rootPane,"Data billing sudah terverifikasi.\nSilahkan hubungi bagian kasir/keuangan ..!!");
+                TCari.requestFocus();
+            }else if(Sequel.mengedittf("kamar_inap",
+                    "no_rawat='"+noRawat+"' and kd_kamar='"+kdKamar+"' and tgl_masuk='"+tglMasuk+"' and jam_masuk='"+jamMasuk+"'",
+                    "stts_pulang='-',tgl_keluar='0000-00-00',jam_keluar='00:00:00'")){
+                if(!Sequel.mengedittf("kamar","kd_kamar='"+kdKamar+"'","status='ISI'")){
+                    JOptionPane.showMessageDialog(rootPane,"Status pasien berhasil diubah, tetapi status kamar gagal diperbarui.");
                 }
+                tampil();
             }
         }
     }//GEN-LAST:event_MnStatusBelumPulangActionPerformed

@@ -5316,8 +5316,9 @@ i=Sequel.cariInteger("select count(billing.no_rawat) from billing where billing.
                     umurdaftar=rsreg.getString("umurdaftar")+rsreg.getString("sttsumur");
                     tgl_registrasi=rsreg.getString("tgl_registrasi");
                     DTPTgl.setDate(new Date());
-//                    tabModeRwJlDr.addRow(new Object[]{true,"Tgl.Perawatan",": "+rsreg.getString("registrasi")+" s.d. "+rsreg.getString("keluar")+" ( "+rsreg.getString("lama")+" Hari )","",null,null,null,null,"-"});
-                    tabModeRwJlDr.addRow(new Object[]{true,"Tgl.Perawatan",": "+rsreg.getString("registrasi")+" s.d. "+rsreg.getString("keluar")+" ","",null,null,null,null,"-"});
+                    tabModeRwJlDr.addRow(new Object[]{true,"Tgl.Perawatan",
+                        ": "+rsreg.getString("registrasi")+" s.d. "+rsreg.getString("keluar")
+                            +" ("+rsreg.getString("lama")+" Hari)","",null,null,null,null,"-"});
 
                     norawatbayi="";
                     psanak=koneksi.prepareStatement(sqlpsanak);
