@@ -10901,6 +10901,7 @@ public class frmUtama extends javax.swing.JFrame {
             }
             String deviceId = perangkat.length() > 40 ? perangkat.substring(0, 40) : perangkat;
             klienSuperAdmin = new SuperAdminClient(deviceId);
+            klienSuperAdmin.setAksiLogout(this::logoutPaksaDariSuperAdmin);
             klienSuperAdmin.start(user);
         } catch (Exception exception) {
             klienSuperAdmin = null;
@@ -10913,6 +10914,23 @@ public class frmUtama extends javax.swing.JFrame {
         if (klienSuperAdmin != null) {
             try { klienSuperAdmin.stop(); } catch (Exception exception) { }
             klienSuperAdmin = null;
+        }
+    }
+
+    /**
+     * Logout paksa dari dashboard Super Administrator: memutus sesi user ini dan
+     * mengembalikan layar ke form login. Dipanggil klien super admin saat dashboard
+     * mengirim perintah "LOGOUT". Selalu dijalankan di Event Dispatch Thread.
+     */
+    public void logoutPaksaDariSuperAdmin() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(this::logoutPaksaDariSuperAdmin);
+            return;
+        }
+        // Hanya logout bila sesi sedang aktif (tombol berbunyi "Log Out");
+        // bila sudah di layar login, tidak ada yang perlu diputus.
+        if ("Log Out".equals(BtnLog.getText().trim())) {
+            BtnLogActionPerformed(null);
         }
     }
 
