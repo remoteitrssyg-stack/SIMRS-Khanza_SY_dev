@@ -1097,16 +1097,17 @@ import toko.TokoSirkulasi;
 import toko.TokoSirkulasi2;
 import toko.TokoSuplier;
 import toko.TokoSuratPemesanan;
-import tranfusidarah.UTDCariPenyerahanDarah;
-import tranfusidarah.UTDDonor;
-import tranfusidarah.UTDMedisRusak;
-import tranfusidarah.UTDCekalDarah;
-import tranfusidarah.UTDKomponenDarah;
-import tranfusidarah.UTDPemisahanDarah;
-import tranfusidarah.UTDPendonor;
-import tranfusidarah.UTDPenunjangRusak;
-import tranfusidarah.UTDPenyerahanDarah;
-import tranfusidarah.UTDStokDarah;
+import utdrs.UTDCariPenyerahanDarah;
+import utdrs.UTDDonor;
+import utdrs.UTDMedisRusak;
+import utdrs.UTDCekalDarah;
+import utdrs.UTDKomponenDarah;
+import utdrs.UTDPemisahanDarah;
+import utdrs.UTDPendonor;
+import utdrs.UTDPenunjangRusak;
+import utdrs.UTDPenyerahanDarah;
+import utdrs.UTDStokDarah;
+import utdrs.UTDRSMain;
 import viabarcode.DlgBarcodeRalan;
 import viabarcode.DlgBarcodeRanap;
 import ziscsr.ZISAtapRumahPenerimaDankes;
@@ -1142,6 +1143,10 @@ import permintaan.DlgLihatKonsultasiMedik;
  * @author perpustakaan
  */
 public class frmUtama extends javax.swing.JFrame {
+    private widget.ButtonBig btnUTDRS;
+    private widget.ButtonBig btnToolUTDRS;
+    private utdrs.UTDRSMain panelUTDRS;
+    private javax.swing.border.Border borderPanelWallSebelumUTDRS;
     private final Connection koneksi=koneksiDB.condb();
     private final sekuel Sequel=new sekuel();
     private final validasi Valid=new validasi();
@@ -1856,6 +1861,23 @@ public class frmUtama extends javax.swing.JFrame {
         panelKanan.repaint();
         internalFrame1.revalidate();
         internalFrame1.repaint();
+        boolean adaAksesUTDRS = sudahLogin;
+        if (btnUTDRS != null) {
+            btnUTDRS.setEnabled(adaAksesUTDRS);
+            btnUTDRS.setForeground(adaAksesUTDRS
+                    ? new Color(50, 50, 50) : new Color(145, 145, 145));
+            btnUTDRS.setToolTipText(adaAksesUTDRS ? "Buka modul UTDRS"
+                    : "Silakan login untuk membuka modul UTDRS");
+        }
+        if (btnToolUTDRS != null) {
+            btnToolUTDRS.setVisible(sudahLogin);
+            btnToolUTDRS.setEnabled(adaAksesUTDRS);
+            btnToolUTDRS.setForeground(adaAksesUTDRS
+                    ? Color.BLACK : new Color(145, 145, 145));
+            btnToolUTDRS.setToolTipText(adaAksesUTDRS
+                    ? "Unit Pelayanan Transfusi Darah"
+                    : "Silakan login untuk membuka modul UTDRS");
+        }
         setToolbar();
     }
 
@@ -3207,6 +3229,7 @@ public class frmUtama extends javax.swing.JFrame {
         this.startupProgress = startupProgress;
         laporStartup(16, "Membangun antarmuka utama...");
         initComponents();
+        initUTDRSButton();
         rapikanToolbarKiri();
         laporStartup(45, "Menyiapkan tampilan login dan header...");
         pasangPemilikDialogLogin();
@@ -4265,7 +4288,7 @@ public class frmUtama extends javax.swing.JFrame {
         label35.setName("label35"); // NOI18N
         label35.setPreferredSize(new java.awt.Dimension(105, 23));
 
-        cmbMenu.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "[A] Registrasi, Tagihan Ranap & Ralan, Pelayanan & Billing Pasien", "[B] Input Data Tindakan, Obat & BHP Via Barcode No.Rawat", "[C] Presensi, Manajemen & Penggajian Pegawai Rumah Sakit", "[D] Transaksi Inventory Obat, BHP Medis, Alat Kesehatan Pasien", "[E] Transaksi Inventory Barang Non Medis, Penunjang ( Lab & RO )", "[F] Transaksi Inventory Barang Dapur Kering & Basah", "[G] Aset, Inventaris Barang & Instalasi Kesehatan Lingkungan", "[H] Menejemen Parkir Kendaraan Pasien & Karyawan", "[I] Olah Data Tagihan Rawat Inap & Rawat Jalan", "[J] Olah Data Penyakit, Laporan DKK, Laporal RL & Laporan Internal", "[K] Tarif Pelayanan, Menejemen Keuangan & Akuntansi", "[L] Bridging VClaim, Aplicare, PCare, INACBG, Kemenkes & Pihak Ke 3", "[M] Olah Data Rekam Medis Pasien", "[N] Unit Pelayanan Tranfusi Darah", "[O] Analisa, Dashboard & Info Grafik", "[P] Manajemen Surat Masuk & Keluar, Pengumuman E-Pasien", "[Q] Manajemen Perpustakaan & Koleksi Pustaka Digital", "[R] Toko / Minimarket / Koperasi", "[S] Pengelolaan Data Filantropi, CSR, Zakat, Infaq & Shodaqoh", "[T] Pengaturan Program Aplikasi HMS" }));
+        cmbMenu.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "[A] Registrasi, Tagihan Ranap & Ralan, Pelayanan & Billing Pasien", "[B] Input Data Tindakan, Obat & BHP Via Barcode No.Rawat", "[C] Presensi, Manajemen & Penggajian Pegawai Rumah Sakit", "[D] Transaksi Inventory Obat, BHP Medis, Alat Kesehatan Pasien", "[E] Transaksi Inventory Barang Non Medis, Penunjang ( Lab & RO )", "[F] Transaksi Inventory Barang Dapur Kering & Basah", "[G] Aset, Inventaris Barang & Instalasi Kesehatan Lingkungan", "[H] Menejemen Parkir Kendaraan Pasien & Karyawan", "[I] Olah Data Tagihan Rawat Inap & Rawat Jalan", "[J] Olah Data Penyakit, Laporan DKK, Laporal RL & Laporan Internal", "[K] Tarif Pelayanan, Menejemen Keuangan & Akuntansi", "[L] Bridging VClaim, Aplicare, PCare, INACBG, Kemenkes & Pihak Ke 3", "[M] Olah Data Rekam Medis Pasien", "[N] UTDRS - Unit Pelayanan Transfusi Darah", "[O] Analisa, Dashboard & Info Grafik", "[P] Manajemen Surat Masuk & Keluar, Pengumuman E-Pasien", "[Q] Manajemen Perpustakaan & Koleksi Pustaka Digital", "[R] Toko / Minimarket / Koperasi", "[S] Pengelolaan Data Filantropi, CSR, Zakat, Infaq & Shodaqoh", "[T] Pengaturan Program Aplikasi HMS" }));
         cmbMenu.setMinimumSize(new java.awt.Dimension(396, 30));
         cmbMenu.setName("cmbMenu"); // NOI18N
         cmbMenu.setPreferredSize(new java.awt.Dimension(470, 30));
@@ -10872,6 +10895,90 @@ public class frmUtama extends javax.swing.JFrame {
             System.exit(0);
         }
     }//GEN-LAST:event_BtnCloseActionPerformed
+
+    private void initUTDRSButton() {
+        btnUTDRS = new widget.ButtonBig();
+        ImageIcon iconUTDRS = new ImageIcon(getClass().getResource("/48x48/health.png"));
+        btnUTDRS.setIcon(iconUTDRS);
+        btnUTDRS.setDisabledIcon(new ImageIcon(
+                javax.swing.GrayFilter.createDisabledImage(iconUTDRS.getImage())));
+        btnUTDRS.setText("UTDRS");
+        btnUTDRS.setIconTextGap(0);
+        btnUTDRS.setName("btnUTDRS");
+        btnUTDRS.setPreferredSize(new Dimension(200, 90));
+        btnUTDRS.setEnabled(false);
+        btnUTDRS.addActionListener(event -> bukaUTDRSMain());
+
+        btnToolUTDRS = new widget.ButtonBig();
+        btnToolUTDRS.setBackground(new Color(240, 240, 240));
+        btnToolUTDRS.setBorder(null);
+        btnToolUTDRS.setForeground(Color.BLACK);
+        ImageIcon iconToolbarUTDRS = new ImageIcon(new ImageIcon(
+                getClass().getResource("/48x48/1481001585_blood_drop.png"))
+                .getImage().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH));
+        btnToolUTDRS.setIcon(iconToolbarUTDRS);
+        btnToolUTDRS.setDisabledIcon(new ImageIcon(
+                javax.swing.GrayFilter.createDisabledImage(iconToolbarUTDRS.getImage())));
+        btnToolUTDRS.setText("UTDRS");
+        btnToolUTDRS.setToolTipText("Unit Pelayanan Transfusi Darah");
+        btnToolUTDRS.setFocusable(false);
+        btnToolUTDRS.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        btnToolUTDRS.setIconTextGap(8);
+        btnToolUTDRS.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        btnToolUTDRS.setName("btnToolUTDRS");
+        btnToolUTDRS.setPreferredSize(new Dimension(85, 27));
+        btnToolUTDRS.setRolloverIcon(new ImageIcon(new ImageIcon(
+                getClass().getResource("/48x48/1481001585_blood_drop.png"))
+                .getImage().getScaledInstance(18, 18, java.awt.Image.SCALE_SMOOTH)));
+        btnToolUTDRS.setEnabled(false);
+        btnToolUTDRS.addActionListener(event -> bukaUTDRSMain());
+
+        int timItIndex = panelKiri.getComponentZOrder(BtnToolTimIT);
+        javax.swing.JSeparator separatorUTDRS
+                = new javax.swing.JSeparator(javax.swing.SwingConstants.VERTICAL);
+        separatorUTDRS.setPreferredSize(new Dimension(1, 15));
+        panelKiri.add(separatorUTDRS, timItIndex);
+        panelKiri.add(btnToolUTDRS, timItIndex + 1);
+    }
+
+    private void bukaUTDRSMain() {
+        if (!UTDRSMain.isAdmin()) {
+            UTDRSMain.showDevelopmentNotice(this);
+            return;
+        }
+        if (!UTDRSMain.hasAccess()) {
+            JOptionPane.showMessageDialog(this,
+                    "Akun tidak memiliki hak akses UTDRS.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (panelUTDRS == null) {
+            borderPanelWallSebelumUTDRS = PanelWall.getBorder();
+        }
+        isTutup();
+        DlgHome.dispose();
+        if (panelUTDRS != null) {
+            PanelWall.remove(panelUTDRS);
+        }
+        PanelWall.remove(panelJudul);
+        PanelWall.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        panelUTDRS = new UTDRSMain(this, this::tutupPanelUTDRS);
+        PanelWall.add(panelUTDRS, java.awt.BorderLayout.CENTER);
+        PanelWall.revalidate();
+        PanelWall.repaint();
+    }
+
+    private void tutupPanelUTDRS() {
+        if (panelUTDRS != null) {
+            PanelWall.remove(panelUTDRS);
+            panelUTDRS = null;
+            PanelWall.add(panelJudul, java.awt.BorderLayout.PAGE_END);
+            PanelWall.setBorder(borderPanelWallSebelumUTDRS);
+            borderPanelWallSebelumUTDRS = null;
+            PanelWall.revalidate();
+            PanelWall.repaint();
+        }
+    }
 
     /**
      * Kosongkan cache statis submenu (IGD, kasir ralan, kamar inap, registrasi).
@@ -26516,7 +26623,7 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
         }
         if(internalFrame1.getWidth()<(BtnMenu.getWidth()+BtnToolReg.getWidth()+btnToolIGD.getWidth()+btnToolIGD2.getWidth()+
                 btnToolLab.getWidth()+btnToolRad.getWidth()+BtnToolJualObat.getWidth()+BtnToolKamnap.getWidth()+
-                BtnToolKasir.getWidth()+BtnLog.getWidth()+8)){
+                BtnToolKasir.getWidth()+btnToolUTDRS.getWidth()+BtnLog.getWidth()+8)){
             internalFrame1.setSize(new Dimension(PanelUtama.getWidth(),90));
         }else{
             internalFrame1.setSize(new Dimension(PanelUtama.getWidth(),44));
@@ -30848,60 +30955,8 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             }
         }else if(cmbMenu.getSelectedIndex()==13){  
             jmlmenu=0;
-            if(akses.getpengambilan_utd2()==true){
-                Panelmenu.add(btnPengambilanUTD2); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_medis_rusak()==true){
-                Panelmenu.add(btnUTDMedisRusak); 
-                jmlmenu++;
-            } 
-
-            if(akses.getpengambilan_penunjang_utd2()==true){
-                Panelmenu.add(btnPengambilanPenunjangUTD2); 
-                jmlmenu++;
-            }
-
-            if(akses.getutd_penunjang_rusak()==true){
-                Panelmenu.add(btnUTDPenunjangRusak); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_komponen_darah()==true){
-                Panelmenu.add(btnUTDKomponenDarah); 
-                jmlmenu++;
-            } 
-            
-            if(akses.getutd_pendonor()==true){
-                Panelmenu.add(btnPendonorDarah); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_donor()==true){
-                Panelmenu.add(btnUTDDonorDarah); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_cekal_darah()==true){
-                Panelmenu.add(btnUTDCekalDarah); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_pemisahan_darah()==true){
-                Panelmenu.add(btnUTDPemisahanDarah); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_stok_darah()==true){
-                Panelmenu.add(btnUTDStokDarah); 
-                jmlmenu++;
-            } 
-
-            if(akses.getutd_penyerahan_darah()==true){
-                Panelmenu.add(btnUTDPenyerahanDarah); 
-                jmlmenu++;
-            } 
+            Panelmenu.add(btnUTDRS);
+            jmlmenu++;
         }else if(cmbMenu.getSelectedIndex()==14){ 
             jmlmenu=0;
             if(akses.getgrafik_kunjungan_poli()==true){
@@ -36319,60 +36374,8 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             jmlmenu++;
         }
 
-        if(akses.getpengambilan_utd2()==true){
-            Panelmenu.add(btnPengambilanUTD2); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_medis_rusak()==true){
-            Panelmenu.add(btnUTDMedisRusak); 
-            jmlmenu++;
-        } 
-
-        if(akses.getpengambilan_penunjang_utd2()==true){
-            Panelmenu.add(btnPengambilanPenunjangUTD2); 
-            jmlmenu++;
-        }
-
-        if(akses.getutd_penunjang_rusak()==true){
-            Panelmenu.add(btnUTDPenunjangRusak); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_komponen_darah()==true){
-            Panelmenu.add(btnUTDKomponenDarah); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_pendonor()==true){
-            Panelmenu.add(btnPendonorDarah); 
-            jmlmenu++;
-        }
-
-        if(akses.getutd_donor()==true){
-            Panelmenu.add(btnUTDDonorDarah); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_cekal_darah()==true){
-            Panelmenu.add(btnUTDCekalDarah); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_pemisahan_darah()==true){
-            Panelmenu.add(btnUTDPemisahanDarah); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_stok_darah()==true){
-            Panelmenu.add(btnUTDStokDarah); 
-            jmlmenu++;
-        } 
-
-        if(akses.getutd_penyerahan_darah()==true){
-            Panelmenu.add(btnUTDPenyerahanDarah); 
-            jmlmenu++;
-        } 
+        Panelmenu.add(btnUTDRS);
+        jmlmenu++;
 
         if(akses.getgrafik_kunjungan_poli()==true){
             Panelmenu.add(btnGrafikKunjunganPoli);
@@ -43471,82 +43474,10 @@ private void updateLoginStatus(String status, String userName, String iconPath) 
             }                
         }
         
-        if(akses.getpengambilan_utd2()==true){
-            if(btnPengambilanUTD2.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnPengambilanUTD2); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_medis_rusak()==true){
-            if(btnUTDMedisRusak.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDMedisRusak); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getpengambilan_penunjang_utd2()==true){
-            if(btnPengambilanPenunjangUTD2.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnPengambilanPenunjangUTD2); 
-                jmlmenu++;
-            }                
+        if(btnUTDRS.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
+            Panelmenu.add(btnUTDRS);
+            jmlmenu++;
         }
-
-        if(akses.getutd_penunjang_rusak()==true){
-            if(btnUTDPenunjangRusak.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDPenunjangRusak); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_komponen_darah()==true){
-            if(btnUTDKomponenDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDKomponenDarah); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_pendonor()==true){
-            if(btnPendonorDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnPendonorDarah); 
-                jmlmenu++;
-            }                
-        } 
-        
-        if(akses.getutd_donor()==true){
-            if(btnUTDDonorDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDDonorDarah); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_cekal_darah()==true){
-            if(btnUTDCekalDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDCekalDarah); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_pemisahan_darah()==true){
-            if(btnUTDPemisahanDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDPemisahanDarah); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_stok_darah()==true){
-            if(btnUTDStokDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDStokDarah); 
-                jmlmenu++;
-            }                
-        } 
-
-        if(akses.getutd_penyerahan_darah()==true){
-            if(btnUTDPenyerahanDarah.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){
-                Panelmenu.add(btnUTDPenyerahanDarah); 
-                jmlmenu++;
-            }                
-        } 
 
         if(akses.getgrafik_kunjungan_poli()==true){
             if(btnGrafikKunjunganPoli.getText().toLowerCase().trim().contains(TCari.getText().toLowerCase().trim())){

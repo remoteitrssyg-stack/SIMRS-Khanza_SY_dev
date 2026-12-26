@@ -86,6 +86,7 @@ import permintaan.DlgPermintaanKonsultasiMedik;
 import permintaan.DlgPermintaanLaboratorium;
 import permintaan.DlgPermintaanPelayananInformasiObat;
 import permintaan.DlgPermintaanRadiologi;
+import utdrs.UTDFormPermintaanDarah;
 import rekammedis.CustomFormSGAMalnutrisi;
 import rekammedis.RMCatatanADIMEGizi;
 import rekammedis.RMCatatanPersalinan;
@@ -189,6 +190,7 @@ import org.springframework.http.MediaType;
  */
 public class DlgKamarInap extends javax.swing.JDialog {
     private javax.swing.JMenuItem MnLaporanTindakan;
+    private javax.swing.JMenuItem MnPermintaanDarah;
     private final DefaultTableModel tabMode;
     private final Set<String> noRawatBelumResume = new HashSet<>();
     private static final Color WARNA_BELUM_RESUME = new Color(0,204,102);
@@ -285,6 +287,7 @@ public class DlgKamarInap extends javax.swing.JDialog {
     public DlgKamarInap(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        initMenuPermintaanDarah();
         initLaporanTindakan();
         initKamarInap();        
         tabMode=new DefaultTableModel(null,new Object[]{
@@ -11766,6 +11769,94 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         } 
     }//GEN-LAST:event_MnPermintaanLabActionPerformed
 
+    private void initMenuPermintaanDarah() {
+        MnPermintaanDarah = new javax.swing.JMenuItem();
+        MnPermintaanDarah.setBackground(new java.awt.Color(255, 255, 254));
+        MnPermintaanDarah.setFont(new java.awt.Font("Tahoma", 0, 11));
+        MnPermintaanDarah.setForeground(new java.awt.Color(50, 50, 50));
+        MnPermintaanDarah.setIcon(new javax.swing.ImageIcon(
+                getClass().getResource("/picture/category.png")));
+        MnPermintaanDarah.setText("Permintaan Darah");
+        MnPermintaanDarah.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        MnPermintaanDarah.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        MnPermintaanDarah.setName("MnPermintaanDarah");
+        MnPermintaanDarah.setPreferredSize(new java.awt.Dimension(170, 26));
+        MnPermintaanDarah.addActionListener(this::MnPermintaanDarahActionPerformed);
+
+        int labMenuIndex = MnPermintaan.getPopupMenu().getComponentIndex(MnPermintaanLab);
+        if (labMenuIndex < 0) {
+            throw new IllegalStateException("Menu permintaan laboratorium tidak ditemukan.");
+        }
+        MnPermintaan.insert(MnPermintaanDarah, labMenuIndex + 1);
+    }
+
+    private void MnPermintaanDarahActionPerformed(java.awt.event.ActionEvent evt) {
+        if (tabMode.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Data rawat inap masih kosong.");
+            TCari.requestFocus();
+            return;
+        }
+
+        String selectedNoRawat;
+        try {
+            selectedNoRawat = getSelectedInpatientNoRawatForBloodRequest();
+        } catch (java.sql.SQLException failure) {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal membaca data rawat inap:\n" + failure.getMessage(),
+                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (selectedNoRawat == null || selectedNoRawat.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Pilih pasien rawat inap terlebih dahulu.",
+                    "Pasien Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+            tbKamIn.requestFocus();
+            return;
+        }
+
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            UTDFormPermintaanDarah form
+                    = new UTDFormPermintaanDarah(this, false, selectedNoRawat);
+            form.setLocationRelativeTo(internalFrame1);
+            form.setVisible(true);
+        } finally {
+            this.setCursor(Cursor.getDefaultCursor());
+        }
+    }
+
+    private String getSelectedInpatientNoRawatForBloodRequest()
+            throws java.sql.SQLException {
+        int selectedRow = tbKamIn.getSelectedRow();
+        if (selectedRow < 0) {
+            return null;
+        }
+
+        Object selectedValue = tbKamIn.getValueAt(selectedRow, 0);
+        String noRawat = selectedValue == null ? "" : selectedValue.toString().trim();
+        if (!noRawat.isEmpty()) {
+            return noRawat;
+        }
+        if (selectedRow == 0) {
+            return null;
+        }
+
+        Object parentValue = tbKamIn.getValueAt(selectedRow - 1, 0);
+        String parentNoRawat = parentValue == null ? "" : parentValue.toString().trim();
+        if (parentNoRawat.isEmpty()) {
+            return null;
+        }
+        if (koneksi == null || koneksi.isClosed()) {
+            throw new java.sql.SQLException("Koneksi database tidak tersedia.");
+        }
+        try (PreparedStatement statement = koneksi.prepareStatement(
+                "select no_rawat2 from ranap_gabung where no_rawat=?")) {
+            statement.setString(1, parentNoRawat);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getString(1) : null;
+            }
+        }
+    }
+
     private void MnPermintaanRadiologiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnPermintaanRadiologiActionPerformed
         if(tabMode.getRowCount()==0){
             JOptionPane.showMessageDialog(null,"Maaf, table masih kosong...!!!!");
@@ -19000,6 +19091,8 @@ private void MnRujukMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         MnJadwalOperasi.setEnabled(akses.getbooking_operasi());  
         MnSuratKontrol.setEnabled(akses.getskdp_bpjs());
         MnPermintaanLab.setEnabled(akses.getpermintaan_lab());
+        MnPermintaanDarah.setEnabled(
+                akses.getpermintaan_lab() || akses.getutd_penyerahan_darah());
         MnPermintaanRadiologi.setEnabled(akses.getpermintaan_radiologi());
         MnResepDOkter.setEnabled(akses.getresep_dokter());
         ppResume.setEnabled(akses.getdata_resume_pasien());

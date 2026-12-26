@@ -24,6 +24,7 @@ import java.net.InetAddress;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import javax.swing.BorderFactory;
@@ -111,6 +112,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
     private JTextField txtCariKlien;
     private String ringkasanKlien;
     private JComboBox<PenerimaPesan> cmbPenerimaPesan;
+    private JComboBox<TemplateNotifikasi> cmbTemplateNotifikasi;
     private JTextArea txtPesanSistem;
     private final Connection koneksi = koneksiDB.condb();
     private final SimpleDateFormat formatWaktu = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
@@ -337,15 +339,18 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         new javax.swing.SwingWorker<Void, Void>() {
             private java.util.List<Object[]> barisKlien;
             private java.util.List<GrupIP> daftarGrup;
+            private java.util.List<TemplateNotifikasi> daftarTemplate;
             private String galat;
 
             @Override protected Void doInBackground() {
                 try {
                     pastikanTabelGrup();
                     pastikanTabelDevice();
+                    pastikanTabelTemplate();
                     bersihkanRiwayatLama();
                     daftarGrup = muatGrupIP();
                     barisKlien = muatBarisKlien(daftarGrup);
+                    daftarTemplate = muatTemplateNotifikasi();
                 } catch (Exception exception) {
                     galat = exception.getMessage();
                 }
@@ -359,6 +364,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                 if (galat == null) {
                     terapkanBarisKlien(barisKlien, daftarGrup);
                     tampilGrup();
+                    terapkanDaftarTemplate(daftarTemplate, null);
                 } else {
                     lblJumlah.setText("Gagal memuat data: " + galat);
                 }
@@ -436,12 +442,16 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         petunjuk.setFont(F_SUB);
         petunjuk.setForeground(WARNA_TEKS_LEMBUT);
 
+        JLabel infoTabel = labelInfoTabel(
+                "rsudsy_super_admin, rsudsy_super_admin_device, rsudsy_super_admin_grup, pegawai");
         JPanel keterangan = new JPanel();
         keterangan.setOpaque(false);
         keterangan.setLayout(new BoxLayout(keterangan, BoxLayout.Y_AXIS));
         keterangan.add(judul);
         keterangan.add(Box.createVerticalStrut(2));
         keterangan.add(petunjuk);
+        keterangan.add(Box.createVerticalStrut(3));
+        keterangan.add(infoTabel);
 
         txtCariKlien = new JTextField();
         txtCariKlien.setFont(F_TABEL);
@@ -525,6 +535,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         JLabel subSetting = new JLabel("Kelompokkan komputer berdasarkan rentang alamat IP untuk memudahkan pemantauan.");
         subSetting.setFont(F_SUB);
         subSetting.setForeground(WARNA_TEKS_LEMBUT);
+        JLabel infoTabel = labelInfoTabel("rsudsy_super_admin_grup");
 
         JPanel kepalaSetting = new JPanel();
         kepalaSetting.setOpaque(false);
@@ -533,6 +544,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         kepalaSetting.add(judulSetting);
         kepalaSetting.add(Box.createVerticalStrut(2));
         kepalaSetting.add(subSetting);
+        kepalaSetting.add(Box.createVerticalStrut(3));
+        kepalaSetting.add(infoTabel);
 
         Kartu kartu = new Kartu(new BorderLayout());
         kartu.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
@@ -572,6 +585,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         JLabel petunjuk = new JLabel("Pilih satu user aktif atau semua user aktif. Notifikasi muncul di aplikasi SIMRS dalam sekitar 5 detik.");
         petunjuk.setFont(F_SUB);
         petunjuk.setForeground(WARNA_TEKS_LEMBUT);
+        JLabel infoTabel = labelInfoTabel(
+                "rsudsy_super_admin, rsudsy_super_admin_pesan, rsudsy_super_admin_template, "
+              + "rsudsy_super_admin_template_migrasi");
 
         JPanel kepala = new JPanel();
         kepala.setOpaque(false);
@@ -579,10 +595,16 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         kepala.add(judul);
         kepala.add(Box.createVerticalStrut(4));
         kepala.add(petunjuk);
+        kepala.add(Box.createVerticalStrut(3));
+        kepala.add(infoTabel);
 
         cmbPenerimaPesan = new JComboBox<>();
         cmbPenerimaPesan.setFont(F_TABEL);
         cmbPenerimaPesan.setPreferredSize(new Dimension(520, 36));
+
+        cmbTemplateNotifikasi = new JComboBox<>();
+        cmbTemplateNotifikasi.setFont(F_TABEL);
+        cmbTemplateNotifikasi.setPreferredSize(new Dimension(520, 36));
 
         txtPesanSistem = new JTextArea(8, 50);
         txtPesanSistem.setFont(F_TABEL);
@@ -596,6 +618,38 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         btnKirim.setFont(F_TOMBOL_BESAR);
         btnKirim.setBorder(BorderFactory.createEmptyBorder(8, 20, 8, 20));
         btnKirim.addActionListener((ActionEvent evt) -> kirimPesanSistem());
+
+        TombolBulat btnGunakanTemplate = new TombolBulat("Gunakan Template", WARNA_KARTU, WARNA_HEADER, null);
+        btnGunakanTemplate.setFont(F_TOMBOL);
+        btnGunakanTemplate.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        btnGunakanTemplate.addActionListener((ActionEvent evt) -> terapkanTemplateNotifikasi());
+
+        TombolBulat btnTambahTemplate = new TombolBulat("Tambah", WARNA_KARTU, WARNA_HEADER, WARNA_GARIS);
+        btnTambahTemplate.setFont(F_TOMBOL);
+        btnTambahTemplate.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        btnTambahTemplate.addActionListener((ActionEvent evt) -> kelolaTemplateNotifikasi(false));
+
+        TombolBulat btnEditTemplate = new TombolBulat("Edit", WARNA_KARTU, WARNA_HEADER, WARNA_GARIS);
+        btnEditTemplate.setFont(F_TOMBOL);
+        btnEditTemplate.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        btnEditTemplate.addActionListener((ActionEvent evt) -> kelolaTemplateNotifikasi(true));
+
+        TombolBulat btnHapusTemplate = new TombolBulat("Hapus", WARNA_MERAH_BG, WARNA_MERAH_TEKS, null);
+        btnHapusTemplate.setFont(F_TOMBOL);
+        btnHapusTemplate.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        btnHapusTemplate.addActionListener((ActionEvent evt) -> hapusTemplateNotifikasi());
+
+        JPanel tombolTemplate = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        tombolTemplate.setOpaque(false);
+        tombolTemplate.add(btnGunakanTemplate);
+        tombolTemplate.add(btnTambahTemplate);
+        tombolTemplate.add(btnEditTemplate);
+        tombolTemplate.add(btnHapusTemplate);
+
+        JPanel pilihanTemplate = new JPanel(new BorderLayout(0, 8));
+        pilihanTemplate.setOpaque(false);
+        pilihanTemplate.add(cmbTemplateNotifikasi, BorderLayout.CENTER);
+        pilihanTemplate.add(tombolTemplate, BorderLayout.SOUTH);
 
         JPanel formulir = new JPanel(new GridBagLayout());
         formulir.setOpaque(false);
@@ -611,6 +665,12 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         c.gridy++;
         c.insets = new Insets(0, 0, 14, 0);
         formulir.add(cmbPenerimaPesan, c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 6, 0);
+        formulir.add(new JLabel("Template Notifikasi"), c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 14, 0);
+        formulir.add(pilihanTemplate, c);
         c.gridy++;
         c.insets = new Insets(0, 0, 6, 0);
         formulir.add(new JLabel("Isi informasi"), c);
@@ -636,6 +696,157 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         panel.add(kepala, BorderLayout.NORTH);
         panel.add(kartu, BorderLayout.CENTER);
         return panel;
+    }
+
+    private void terapkanTemplateNotifikasi() {
+        TemplateNotifikasi template = (TemplateNotifikasi) cmbTemplateNotifikasi.getSelectedItem();
+        if (template == null) {
+            DlgPesan.peringatan(this, "Template Notifikasi", "Belum ada template yang dipilih.");
+            return;
+        }
+        txtPesanSistem.setText(template.pesan);
+        txtPesanSistem.requestFocusInWindow();
+        txtPesanSistem.setCaretPosition(0);
+    }
+
+    private void terapkanDaftarTemplate(java.util.List<TemplateNotifikasi> daftar, Long idTerpilih) {
+        cmbTemplateNotifikasi.removeAllItems();
+        for (TemplateNotifikasi template : daftar) {
+            cmbTemplateNotifikasi.addItem(template);
+            if (idTerpilih != null && template.id == idTerpilih.longValue()) {
+                cmbTemplateNotifikasi.setSelectedItem(template);
+            }
+        }
+    }
+
+    private static JLabel labelInfoTabel(String tabel) {
+        JLabel label = new JLabel("Tabel database: " + tabel);
+        label.setFont(new Font(NAMA_FONT, Font.PLAIN, 11));
+        label.setForeground(WARNA_TEKS_LEMBUT);
+        label.setToolTipText("Tabel database yang digunakan halaman ini: " + tabel);
+        return label;
+    }
+
+    private void kelolaTemplateNotifikasi(boolean edit) {
+        TemplateNotifikasi asal = edit
+                ? (TemplateNotifikasi) cmbTemplateNotifikasi.getSelectedItem() : null;
+        if (edit && asal == null) {
+            DlgPesan.peringatan(this, "Template Notifikasi", "Pilih template yang ingin diedit.");
+            return;
+        }
+
+        JTextField txtNama = new JTextField(asal == null ? "" : asal.nama, 30);
+        JTextArea txtIsi = new JTextArea(8, 42);
+        txtIsi.setLineWrap(true);
+        txtIsi.setWrapStyleWord(true);
+        if (asal != null) {
+            txtIsi.setText(asal.pesan);
+        }
+        JPanel panel = DlgPesan.form(
+                new String[]{"Nama template", "Isi template"},
+                new Component[]{txtNama, new JScrollPane(txtIsi)});
+        if (!DlgPesan.konfirmasiPanel(this,
+                edit ? "Edit Template Notifikasi" : "Tambah Template Notifikasi", panel, "Simpan")) {
+            return;
+        }
+
+        String nama = txtNama.getText().trim();
+        String pesan = txtIsi.getText().trim();
+        if (nama.isEmpty() || pesan.isEmpty()) {
+            DlgPesan.peringatan(this, "Template Notifikasi", "Nama dan isi template wajib diisi.");
+            return;
+        }
+        if (nama.length() > 100) {
+            DlgPesan.peringatan(this, "Template Notifikasi", "Nama template maksimal 100 karakter.");
+            return;
+        }
+
+        try {
+            long idTerpilih;
+            String sql = edit
+                    ? "update rsudsy_super_admin_template set nama_template=?,isi_template=? where id=?"
+                    : "insert into rsudsy_super_admin_template (nama_template,isi_template) values (?,?)";
+            try (PreparedStatement q = koneksi.prepareStatement(sql,
+                    edit ? Statement.NO_GENERATED_KEYS : Statement.RETURN_GENERATED_KEYS)) {
+                q.setQueryTimeout(10);
+                q.setString(1, nama);
+                q.setString(2, pesan);
+                if (edit) {
+                    q.setLong(3, asal.id);
+                }
+                q.executeUpdate();
+                if (edit) {
+                    idTerpilih = asal.id;
+                    try (PreparedStatement cek = koneksi.prepareStatement(
+                            "select 1 from rsudsy_super_admin_template where id=?")) {
+                        cek.setQueryTimeout(10);
+                        cek.setLong(1, idTerpilih);
+                        try (ResultSet row = cek.executeQuery()) {
+                            if (!row.next()) {
+                                DlgPesan.peringatan(this, "Template Notifikasi",
+                                        "Template tidak ditemukan.");
+                                return;
+                            }
+                        }
+                    }
+                } else {
+                    try (ResultSet generated = q.getGeneratedKeys()) {
+                        if (!generated.next()) {
+                            throw new java.sql.SQLException("ID template baru tidak tersedia.");
+                        }
+                        idTerpilih = generated.getLong(1);
+                    }
+                }
+            }
+            terapkanDaftarTemplate(muatTemplateNotifikasi(), idTerpilih);
+            DlgPesan.sukses(this, "Template Notifikasi",
+                    edit ? "Template berhasil diperbarui." : "Template berhasil ditambahkan.");
+        } catch (Exception exception) {
+            DlgPesan.galat(this, "Template Notifikasi",
+                    "Gagal menyimpan template: " + exception.getMessage());
+        }
+    }
+
+    private void hapusTemplateNotifikasi() {
+        TemplateNotifikasi template = (TemplateNotifikasi) cmbTemplateNotifikasi.getSelectedItem();
+        if (template == null) {
+            DlgPesan.peringatan(this, "Template Notifikasi", "Pilih template yang ingin dihapus.");
+            return;
+        }
+        if (!DlgPesan.konfirmasiHapus(this, "Hapus Template Notifikasi",
+                "Hapus template \"" + template.nama + "\"?", "Hapus")) {
+            return;
+        }
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "delete from rsudsy_super_admin_template where id=?")) {
+            q.setQueryTimeout(10);
+            q.setLong(1, template.id);
+            if (q.executeUpdate() == 0) {
+                DlgPesan.peringatan(this, "Template Notifikasi", "Template tidak ditemukan.");
+                return;
+            }
+            terapkanDaftarTemplate(muatTemplateNotifikasi(), null);
+            DlgPesan.sukses(this, "Template Notifikasi", "Template berhasil dihapus.");
+        } catch (Exception exception) {
+            DlgPesan.galat(this, "Template Notifikasi",
+                    "Gagal menghapus template: " + exception.getMessage());
+        }
+    }
+
+    private java.util.List<TemplateNotifikasi> muatTemplateNotifikasi() throws Exception {
+        java.util.List<TemplateNotifikasi> daftar = new java.util.ArrayList<>();
+        try (PreparedStatement q = koneksi.prepareStatement(
+                "select id,nama_template,isi_template from rsudsy_super_admin_template "
+              + "order by nama_template")) {
+            q.setQueryTimeout(10);
+            try (ResultSet row = q.executeQuery()) {
+                while (row.next()) {
+                    daftar.add(new TemplateNotifikasi(
+                            row.getLong("id"), row.getString("nama_template"), row.getString("isi_template")));
+                }
+            }
+        }
+        return daftar;
     }
 
     private void perbaruiDaftarPenerimaPesan() {
@@ -845,6 +1056,7 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
                 + "ubin bertanda \"Tidak terbaca\" umumnya karena port firewall PC tujuan belum dibuka.");
         sub.setFont(F_SUB);
         sub.setForeground(WARNA_TEKS_LEMBUT);
+        JLabel infoTabel = labelInfoTabel("rsudsy_super_admin, rsudsy_super_admin_device");
         lblJumlahMonitor.setFont(F_SUB);
         lblJumlahMonitor.setForeground(WARNA_TEKS_LEMBUT);
 
@@ -854,6 +1066,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         teksKepala.add(judul);
         teksKepala.add(Box.createVerticalStrut(2));
         teksKepala.add(sub);
+        teksKepala.add(Box.createVerticalStrut(3));
+        teksKepala.add(infoTabel);
         teksKepala.add(Box.createVerticalStrut(4));
         teksKepala.add(lblJumlahMonitor);
 
@@ -1759,6 +1973,57 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         }
     }
 
+    /** Membuat tabel template dan memindahkan template bawaan ke penyimpanan bersama. */
+    private void pastikanTabelTemplate() throws Exception {
+        try (Statement st = koneksi.createStatement()) {
+            st.setQueryTimeout(10);
+            st.executeUpdate("create table if not exists rsudsy_super_admin_template ("
+                    + "id bigint not null auto_increment primary key,"
+                    + "nama_template varchar(100) not null,"
+                    + "isi_template text not null,"
+                    + "unique key uq_super_admin_template_nama (nama_template))");
+            st.executeUpdate("create table if not exists rsudsy_super_admin_template_migrasi ("
+                    + "versi int not null primary key)");
+        }
+
+        try (PreparedStatement cek = koneksi.prepareStatement(
+                "select 1 from rsudsy_super_admin_template_migrasi where versi=1")) {
+            cek.setQueryTimeout(10);
+            try (ResultSet row = cek.executeQuery()) {
+                if (row.next()) {
+                    return;
+                }
+            }
+        }
+
+        TemplateNotifikasi[] bawaan = {
+            new TemplateNotifikasi(0, "Pemeliharaan SIMRS",
+                    "Pemberitahuan: SIMRS akan menjalani pemeliharaan pada [tanggal/jam]. "
+                  + "Mohon simpan pekerjaan dan keluar dari aplikasi sebelum waktu tersebut. Terima kasih."),
+            new TemplateNotifikasi(0, "Gangguan layanan",
+                    "Informasi: Saat ini terjadi gangguan pada [layanan]. "
+                  + "Tim terkait sedang melakukan penanganan. Mohon maaf atas ketidaknyamanannya."),
+            new TemplateNotifikasi(0, "Pembaruan aplikasi",
+                    "Pemberitahuan: Pembaruan aplikasi SIMRS tersedia. "
+                  + "Mohon simpan pekerjaan, tutup aplikasi, lalu jalankan kembali sesuai arahan petugas."),
+            new TemplateNotifikasi(0, "Informasi umum", "Informasi: [isi informasi].")
+        };
+        try (PreparedStatement tambah = koneksi.prepareStatement(
+                "insert ignore into rsudsy_super_admin_template (nama_template,isi_template) values (?,?)")) {
+            tambah.setQueryTimeout(10);
+            for (TemplateNotifikasi template : bawaan) {
+                tambah.setString(1, template.nama);
+                tambah.setString(2, template.pesan);
+                tambah.executeUpdate();
+            }
+        }
+        try (PreparedStatement tandai = koneksi.prepareStatement(
+                "insert ignore into rsudsy_super_admin_template_migrasi (versi) values (1)")) {
+            tandai.setQueryTimeout(10);
+            tandai.executeUpdate();
+        }
+    }
+
     /**
      * Menghapus riwayat heartbeat yang sudah lama agar tabel rsudsy_super_admin
      * tidak menumpuk. Identitas device tetap tersimpan di rsudsy_super_admin_device,
@@ -2121,6 +2386,22 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
 
         @Override public String toString() {
             return label;
+        }
+    }
+
+    private static final class TemplateNotifikasi {
+        private final long id;
+        private final String nama;
+        private final String pesan;
+
+        TemplateNotifikasi(long id, String nama, String pesan) {
+            this.id = id;
+            this.nama = nama;
+            this.pesan = pesan;
+        }
+
+        @Override public String toString() {
+            return nama;
         }
     }
 

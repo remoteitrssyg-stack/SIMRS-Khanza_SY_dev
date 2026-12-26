@@ -97,6 +97,7 @@
         <fileset dir=".">
             <include name="SIMRS.bat"/>
             <include name="SIMRS.cmd"/>
+            <include name="Buka_Port.bat"/>
         </fileset>
     </copy>
 

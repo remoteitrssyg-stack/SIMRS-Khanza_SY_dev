@@ -34452,7 +34452,7 @@ CREATE TABLE `utd_stok_darah` (
   `tanggal_aftap` date DEFAULT NULL,
   `tanggal_kadaluarsa` date DEFAULT NULL,
   `asal_darah` enum('Hibah','Beli','Produksi Sendiri') DEFAULT NULL,
-  `status` enum('Ada','Diambil','Dimusnahkan') DEFAULT NULL,
+  `status` enum('Ada','Dipesan','Diambil','Dimusnahkan') DEFAULT NULL,
   PRIMARY KEY (`no_kantong`),
   KEY `kode_komponen` (`kode_komponen`),
   CONSTRAINT `utd_stok_darah_ibfk_1` FOREIGN KEY (`kode_komponen`) REFERENCES `utd_komponen_darah` (`kode`) ON UPDATE CASCADE
@@ -34468,6 +34468,57 @@ LOCK TABLES `utd_stok_darah` WRITE;
 INSERT INTO `utd_stok_darah` VALUES ('FFP2024/01/UTD0001','FFP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil'),('FP2024/01/UTD0001','FP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil'),('PA2024/01/UTD0001','PA','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada'),('PA44664','PA','O','(+)','2024-01-13','2024-01-18','Beli','Diambil'),('PRC2024/01/UTD0001','PRC','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada'),('PRP2024/01/UTD0001','PRP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada'),('WB2024/01/UTD0001','WB','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada'),('WRC2024/01/UTD0001','WRC','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada');
 /*!40000 ALTER TABLE `utd_stok_darah` ENABLE KEYS */;
 UNLOCK TABLES;
+
+--
+-- Table structure for table `utd_permintaan_darah`
+--
+
+DROP TABLE IF EXISTS `utd_permintaan_darah_kantong`;
+DROP TABLE IF EXISTS `utd_permintaan_darah_riwayat`;
+DROP TABLE IF EXISTS `utd_permintaan_darah`;
+CREATE TABLE `utd_permintaan_darah` (
+  `id_permintaan` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `no_rawat` varchar(17) NOT NULL,
+  `tgl_permintaan` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `nip_perawat` varchar(20) DEFAULT NULL,
+  `kode_komponen` varchar(5) NOT NULL,
+  `golongan_darah` enum('A','AB','B','O') NOT NULL,
+  `resus` enum('(-)','(+)') NOT NULL,
+  `jumlah` int(10) unsigned NOT NULL,
+  `indikasi` varchar(255) DEFAULT NULL,
+  `status` enum('Baru','Diverifikasi','Disetujui','Ditolak','Disiapkan','Diserahkan','Dibatalkan') NOT NULL DEFAULT 'Baru',
+  `nip_utd` varchar(20) DEFAULT NULL,
+  `tanggal_status` datetime DEFAULT NULL,
+  `catatan_utd` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id_permintaan`),
+  KEY `no_rawat` (`no_rawat`),
+  KEY `status_tanggal` (`status`,`tgl_permintaan`),
+  CONSTRAINT `utd_permintaan_darah_ibfk_1` FOREIGN KEY (`no_rawat`) REFERENCES `reg_periksa` (`no_rawat`),
+  CONSTRAINT `utd_permintaan_darah_ibfk_2` FOREIGN KEY (`kode_komponen`) REFERENCES `utd_komponen_darah` (`kode`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+
+CREATE TABLE `utd_permintaan_darah_kantong` (
+  `id_permintaan` bigint(20) unsigned NOT NULL,
+  `no_kantong` varchar(20) NOT NULL,
+  `status` enum('Dipesan','Diserahkan','Dibatalkan') NOT NULL DEFAULT 'Dipesan',
+  PRIMARY KEY (`id_permintaan`,`no_kantong`),
+  KEY `no_kantong` (`no_kantong`),
+  CONSTRAINT `utd_permintaan_darah_kantong_ibfk_1` FOREIGN KEY (`id_permintaan`) REFERENCES `utd_permintaan_darah` (`id_permintaan`),
+  CONSTRAINT `utd_permintaan_darah_kantong_ibfk_2` FOREIGN KEY (`no_kantong`) REFERENCES `utd_stok_darah` (`no_kantong`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+
+CREATE TABLE `utd_permintaan_darah_riwayat` (
+  `id_riwayat` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id_permintaan` bigint(20) unsigned NOT NULL,
+  `status_sebelumnya` varchar(20) DEFAULT NULL,
+  `status_baru` varchar(20) NOT NULL,
+  `nip_utd` varchar(20) NOT NULL,
+  `waktu` datetime NOT NULL,
+  `catatan` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id_riwayat`),
+  KEY `id_permintaan` (`id_permintaan`),
+  CONSTRAINT `utd_permintaan_darah_riwayat_ibfk_1` FOREIGN KEY (`id_permintaan`) REFERENCES `utd_permintaan_darah` (`id_permintaan`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 --
 -- Table structure for table `utd_stok_medis`

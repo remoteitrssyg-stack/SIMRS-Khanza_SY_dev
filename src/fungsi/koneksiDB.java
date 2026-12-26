@@ -65,6 +65,11 @@ public class koneksiDB {
         }
         return connection;        
     }
+
+    public static Connection condbTransaksi() throws SQLException {
+        condb();
+        return dataSource.getConnection();
+    }
     
     /** Pengaman sesi memakai koneksi sendiri agar pekerjaan dan alarm tetap berjalan. */
     public static Connection condbPengamanLogin() throws SQLException {

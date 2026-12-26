@@ -27,6 +27,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -113,7 +114,15 @@ public class DlgLayarKlien extends javax.swing.JDialog {
         JLabel judul = new JLabel("Layar  -  " + namaPc + "  (" + alamatIp + ":" + port + ")");
         judul.setForeground(WARNA_TEKS);
         judul.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        header.add(judul, BorderLayout.WEST);
+        JLabel sumberData = new JLabel("Sumber data: koneksi TCP langsung (tanpa tabel database)");
+        sumberData.setForeground(WARNA_TEKS_LEMBUT);
+        sumberData.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        JPanel informasi = new JPanel();
+        informasi.setOpaque(false);
+        informasi.setLayout(new BoxLayout(informasi, BoxLayout.Y_AXIS));
+        informasi.add(judul);
+        informasi.add(sumberData);
+        header.add(informasi, BorderLayout.WEST);
 
         lblStatus.setForeground(WARNA_TEKS_LEMBUT);
         lblStatus.setFont(FONT_UI);

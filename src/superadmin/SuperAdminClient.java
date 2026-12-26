@@ -17,10 +17,8 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.JTextArea;
 import javax.swing.Timer;
 
 /**
@@ -362,15 +360,9 @@ public final class SuperAdminClient {
     }
 
     private static void tampilkanPesanSistem(String pengirim, String pesan) {
-        JTextArea isi = new JTextArea(pesan == null ? "" : pesan, 8, 42);
-        isi.setEditable(false);
-        isi.setLineWrap(true);
-        isi.setWrapStyleWord(true);
-        isi.setBackground(java.awt.Color.WHITE);
-        isi.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        JOptionPane.showMessageDialog(null, isi,
-                "Informasi Sistem - " + (pengirim == null ? "Administrator" : pengirim),
-                JOptionPane.INFORMATION_MESSAGE);
+        DlgPesan.info(null, "Informasi Sistem - "
+                + (pengirim == null ? "Administrator" : pengirim),
+                "Isi notifikasi:\n\n" + (pesan == null ? "" : pesan));
     }
 
     /** Membuat tabel bila belum ada, lalu menambah kolom baru pada tabel lama (tanpa menghapus data). */

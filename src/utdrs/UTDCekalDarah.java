@@ -9,7 +9,7 @@
  * Created on 31 Mei 10, 20:19:56
  */
 
-package tranfusidarah;
+package utdrs;
 
 import kepegawaian.DlgCariPetugas;
 import fungsi.WarnaTable;

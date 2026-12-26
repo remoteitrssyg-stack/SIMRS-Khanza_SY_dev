@@ -548,10 +548,11 @@
                     <Component class="widget.ComboBox" name="CmbCrStatus">
                       <Properties>
                         <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
-                          <StringArray count="3">
+                          <StringArray count="4">
                             <StringItem index="0" value="Ada"/>
-                            <StringItem index="1" value="Diambil"/>
-                            <StringItem index="2" value="Dimusnahkan"/>
+                            <StringItem index="1" value="Dipesan"/>
+                            <StringItem index="2" value="Diambil"/>
+                            <StringItem index="3" value="Dimusnahkan"/>
                           </StringArray>
                         </Property>
                         <Property name="name" type="java.lang.String" value="CmbCrStatus" noResource="true"/>

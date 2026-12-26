@@ -1,4 +1,4 @@
-package tranfusidarah;
+package utdrs;
 import inventory.riwayatobat;
 import fungsi.WarnaTable;
 import fungsi.batasInput;

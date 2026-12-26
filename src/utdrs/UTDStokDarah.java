@@ -1,4 +1,4 @@
-package tranfusidarah;
+package utdrs;
 import fungsi.WarnaTable;
 import fungsi.batasInput;
 import fungsi.koneksiDB;
@@ -470,7 +470,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
         jLabel14.setPreferredSize(new java.awt.Dimension(45, 23));
         panelCari.add(jLabel14);
 
-        CmbCrStatus.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Ada", "Diambil", "Dimusnahkan" }));
+        CmbCrStatus.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Ada", "Dipesan", "Diambil", "Dimusnahkan" }));
         CmbCrStatus.setName("CmbCrStatus"); // NOI18N
         CmbCrStatus.setPreferredSize(new java.awt.Dimension(125, 23));
         CmbCrStatus.addItemListener(new java.awt.event.ItemListener() {
