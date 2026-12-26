@@ -120,7 +120,7 @@ public class UTDFormPermintaanDarah extends JDialog {
         JLabel title = new JLabel("Permintaan Darah");
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         title.setForeground(TEXT);
-        JLabel subtitle = new JLabel("Lengkapi data permintaan untuk pasien rawat inap.");
+        JLabel subtitle = new JLabel("Lengkapi data permintaan untuk pasien pada kunjungan terpilih.");
         subtitle.setFont(subtitle.getFont().deriveFont(12f));
         subtitle.setForeground(MUTED_TEXT);
         heading.add(eyebrow);
@@ -187,12 +187,12 @@ public class UTDFormPermintaanDarah extends JDialog {
         addField(fields, "No. RM", noRmField, 1, 0, 1);
         addField(fields, "Nama Pasien", patientNameField, 0, 1, 2);
         addField(fields, "Jenis Pembayaran", payerField, 0, 2, 1);
-        sepContainer = addField(fields, "SEP Rawat Inap", sepField, 1, 2, 1);
+        sepContainer = addField(fields, "SEP BPJS", sepField, 1, 2, 1);
         sepContainer.setVisible(false);
         addField(fields, "Hasil Lab Darah Terverifikasi", verifiedLabField, 0, 3, 2);
         verifiedLabField.setMaximumRowCount(8);
         return createSectionCard("Data Pasien",
-                "Data diambil dari kunjungan rawat inap yang dipilih.", fields);
+                "Data diambil dari kunjungan yang dipilih.", fields);
     }
 
     private JPanel createRequestPanel() {
@@ -274,17 +274,20 @@ public class UTDFormPermintaanDarah extends JDialog {
                 + "(r.kd_pj='BPJ' or exists(select 1 from password_asuransi pa "
                 + "where pa.kd_pj=r.kd_pj)) as is_bpjs,"
                 + "ifnull((select bs.no_sep from bridging_sep bs "
-                + "where bs.no_rawat=r.no_rawat and bs.jnspelayanan='1' and bs.no_sep<>'' "
+                + "where bs.no_rawat=r.no_rawat "
+                + "and bs.jnspelayanan=case when r.status_lanjut='Ranap' then '1' else '2' end "
+                + "and bs.no_sep<>'' "
                 + "order by bs.tglsep desc limit 1),'') as no_sep "
                 + "from reg_periksa r join pasien p on p.no_rkm_medis=r.no_rkm_medis "
                 + "left join penjab pj on pj.kd_pj=r.kd_pj "
-                + "where r.no_rawat=? and r.status_lanjut='Ranap'";
+                + "where r.no_rawat=? and r.status_lanjut in ('Ranap','Ralan')";
         try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
             statement.setString(1, noRawat);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     JOptionPane.showMessageDialog(this,
-                            "Data rawat inap tidak ditemukan untuk nomor rawat " + noRawat + ".",
+                            "Data rawat inap/rawat jalan tidak ditemukan untuk nomor rawat "
+                            + noRawat + ".",
                             "Pasien Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
                     return false;
                 }
@@ -297,7 +300,7 @@ public class UTDFormPermintaanDarah extends JDialog {
                 if (bpjs) {
                     String sep = result.getString("no_sep");
                     sepField.setText(sep == null || sep.trim().isEmpty()
-                            ? "SEP Rawat Inap belum terbit" : sep);
+                            ? "SEP belum terbit" : sep);
                 }
                 return true;
             }

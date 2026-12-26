@@ -7,6 +7,8 @@ import fungsi.validasi;
 import fungsi.akses;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.WindowEvent;
@@ -14,6 +16,7 @@ import java.awt.event.WindowListener;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -37,6 +40,9 @@ public class UTDStokDarah extends javax.swing.JDialog {
     private int i;
     private Calendar cal;
     private SimpleDateFormat sdf;
+    private boolean expiredStatusUpdateErrorShown;
+    private final widget.ComboBox CmbStatusDarah = new widget.ComboBox();
+    private final widget.TextBox AlasanKerusakan = new widget.TextBox();
 
     /** Creates new form DlgProgramStudi
      * @param parent
@@ -44,11 +50,15 @@ public class UTDStokDarah extends javax.swing.JDialog {
     public UTDStokDarah(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        addDamageStatusControls();
+        configureStockReportMenu();
+        addStatusColorLegend();
 
         Object[] row={
             "No.Kantung","Komponen","G.D.","Rhesus","Aftap","Kadaluarsa",
             "Asal Darah","Status","Jasa Sarana","Paket BHP",
-            "KSO","Manajemen","Biaya","Pembatalan","Kode Komponen"
+            "KSO","Manajemen","Biaya","Pembatalan","Kode Komponen",
+            "Alasan Kerusakan"
         };
         tabMode=new DefaultTableModel(null,row){
             @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}            
@@ -58,7 +68,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
         tbDokter.setPreferredScrollableViewportSize(new Dimension(800,800));
         tbDokter.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
-        for (i = 0; i < 15; i++) {
+        for (i = 0; i < 16; i++) {
             TableColumn column = tbDokter.getColumnModel().getColumn(i);
             if(i==0){
                 column.setPreferredWidth(80);
@@ -81,7 +91,30 @@ public class UTDStokDarah extends javax.swing.JDialog {
                 column.setMaxWidth(0);
             }
         }
-        tbDokter.setDefaultRenderer(Object.class, new WarnaTable());
+        tbDokter.setDefaultRenderer(Object.class, new WarnaTable() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                Component component = super.getTableCellRendererComponent(
+                        table, value, isSelected, hasFocus, row, column);
+                int modelRow = table.convertRowIndexToModel(row);
+                Object status = table.getModel().getValueAt(modelRow, 7);
+                if (!isSelected && "Ada".equals(status)) {
+                    component.setBackground(new Color(200, 230, 201));
+                    component.setForeground(new Color(27, 94, 32));
+                } else if (!isSelected && "Dipesan".equals(status)) {
+                    component.setBackground(new Color(255, 249, 196));
+                    component.setForeground(new Color(130, 90, 0));
+                } else if (!isSelected && "Kadaluarsa".equals(status)) {
+                    component.setBackground(new Color(255, 205, 210));
+                    component.setForeground(new Color(183, 28, 28));
+                } else if (!isSelected && "Rusak".equals(status)) {
+                    component.setBackground(new Color(224, 224, 224));
+                    component.setForeground(new Color(66, 66, 66));
+                }
+                return component;
+            }
+        });
 
         NoKantong.setDocument(new batasInput((byte)20).getKata(NoKantong));
         KodeKomponen.setDocument(new batasInput((byte)5).getKata(KodeKomponen));
@@ -154,7 +187,88 @@ public class UTDStokDarah extends javax.swing.JDialog {
         ChkInput.setSelected(false);
         panelCari.setVisible(false);
         posisi(); 
-        isForm();           
+        isForm();
+        tampil();
+    }
+
+    private void addStatusColorLegend() {
+        TCari.setPreferredSize(new Dimension(250, 23));
+        javax.swing.JLabel available = new javax.swing.JLabel("Hijau: tersedia (Ada)");
+        available.setOpaque(true);
+        available.setBackground(new Color(200, 230, 201));
+        available.setForeground(new Color(27, 94, 32));
+        available.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        panelisi2.add(available);
+
+        javax.swing.JLabel booked = new javax.swing.JLabel("Kuning: dibooking (Dipesan)");
+        booked.setOpaque(true);
+        booked.setBackground(new Color(255, 249, 196));
+        booked.setForeground(new Color(130, 90, 0));
+        booked.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        panelisi2.add(booked);
+
+        javax.swing.JLabel expired = new javax.swing.JLabel("Merah: kedaluwarsa");
+        expired.setOpaque(true);
+        expired.setBackground(new Color(255, 205, 210));
+        expired.setForeground(new Color(183, 28, 28));
+        expired.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        panelisi2.add(expired);
+
+        javax.swing.JLabel damaged = new javax.swing.JLabel("Abu-abu: rusak");
+        damaged.setOpaque(true);
+        damaged.setBackground(new Color(224, 224, 224));
+        damaged.setForeground(new Color(66, 66, 66));
+        damaged.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        panelisi2.add(damaged);
+    }
+
+    private void addDamageStatusControls() {
+        javax.swing.JLabel statusLabel = new widget.Label();
+        statusLabel.setText("Status:");
+        statusLabel.setBounds(485, 102, 55, 23);
+        FormInput.add(statusLabel);
+
+        CmbStatusDarah.setModel(new javax.swing.DefaultComboBoxModel(
+                new String[]{"Ada", "Rusak"}));
+        CmbStatusDarah.setName("CmbStatusDarah");
+        CmbStatusDarah.setBounds(540, 102, 105, 23);
+        CmbStatusDarah.addActionListener(event -> updateDamageReasonControl());
+        FormInput.add(CmbStatusDarah);
+
+        javax.swing.JLabel reasonLabel = new widget.Label();
+        reasonLabel.setText("Alasan Rusak:");
+        reasonLabel.setBounds(0, 132, 85, 23);
+        FormInput.add(reasonLabel);
+
+        AlasanKerusakan.setName("AlasanKerusakan");
+        AlasanKerusakan.setDocument(new batasInput((byte)255).getKata(AlasanKerusakan));
+        AlasanKerusakan.setBounds(88, 132, 557, 23);
+        FormInput.add(AlasanKerusakan);
+
+        FormInput.setPreferredSize(new Dimension(660, 168));
+        updateDamageReasonControl();
+    }
+
+    private void configureStockReportMenu() {
+        Popup.removeAll();
+        addStockReportMenuItem("Cetak Laporan Stok Darah Tersedia", "tersedia");
+        addStockReportMenuItem("Cetak Laporan Darah Kadaluarsa", "kadaluarsa");
+        addStockReportMenuItem("Cetak Laporan Darah Rusak", "rusak");
+    }
+
+    private void addStockReportMenuItem(String label, String reportType) {
+        javax.swing.JMenuItem item = new javax.swing.JMenuItem(label);
+        item.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/b_print.png")));
+        item.addActionListener(event -> printStockReport(reportType));
+        Popup.add(item);
+    }
+
+    private void updateDamageReasonControl() {
+        boolean damaged = "Rusak".equals(CmbStatusDarah.getSelectedItem());
+        AlasanKerusakan.setEnabled(damaged);
+        if (!damaged) {
+            AlasanKerusakan.setText("");
+        }
     }
 
     /** This method is called from within the constructor to
@@ -239,11 +353,6 @@ public class UTDStokDarah extends javax.swing.JDialog {
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setUndecorated(true);
         setResizable(false);
-        addWindowListener(new java.awt.event.WindowAdapter() {
-            public void windowOpened(java.awt.event.WindowEvent evt) {
-                formWindowOpened(evt);
-            }
-        });
 
         internalFrame1.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(240, 245, 235)), "::[ Data Stok Darah ]::", javax.swing.border.TitledBorder.DEFAULT_JUSTIFICATION, javax.swing.border.TitledBorder.DEFAULT_POSITION, new java.awt.Font("Tahoma", 0, 11), new java.awt.Color(50, 50, 50))); // NOI18N
         internalFrame1.setName("internalFrame1"); // NOI18N
@@ -293,7 +402,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
         PanelInput.setLayout(new java.awt.BorderLayout(1, 1));
 
         FormInput.setName("FormInput"); // NOI18N
-        FormInput.setPreferredSize(new java.awt.Dimension(660, 138));
+        FormInput.setPreferredSize(new java.awt.Dimension(660, 168));
         FormInput.setLayout(null);
 
         label12.setText("No.Kantong :");
@@ -470,7 +579,9 @@ public class UTDStokDarah extends javax.swing.JDialog {
         jLabel14.setPreferredSize(new java.awt.Dimension(45, 23));
         panelCari.add(jLabel14);
 
-        CmbCrStatus.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Ada", "Dipesan", "Diambil", "Dimusnahkan" }));
+        CmbCrStatus.setModel(new javax.swing.DefaultComboBoxModel(new String[] {
+            "Ada", "Dipesan", "Diambil", "Dimusnahkan", "Kadaluarsa", "Rusak"
+        }));
         CmbCrStatus.setName("CmbCrStatus"); // NOI18N
         CmbCrStatus.setPreferredSize(new java.awt.Dimension(125, 23));
         CmbCrStatus.addItemListener(new java.awt.event.ItemListener() {
@@ -709,7 +820,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
 
         BtnPrint.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/b_print.png"))); // NOI18N
         BtnPrint.setMnemonic('T');
-        BtnPrint.setText("Cetak");
+        BtnPrint.setText("Laporan");
         BtnPrint.setToolTipText("Alt+T");
         BtnPrint.setName("BtnPrint"); // NOI18N
         BtnPrint.setPreferredSize(new java.awt.Dimension(100, 30));
@@ -816,22 +927,70 @@ public class UTDStokDarah extends javax.swing.JDialog {
 }//GEN-LAST:event_BtnHapusKeyPressed
 
     private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnEditActionPerformed
+        int viewRow = tbDokter.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Pilih kantong darah yang akan diubah.",
+                    "Data Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         if(NoKantong.getText().trim().equals("")){
             Valid.textKosong(NoKantong,"Nomor Kantong");
+            return;
         }else if(KodeKomponen.getText().trim().equals("")||NamaKomponen.getText().trim().equals("")){
             Valid.textKosong(KodeKomponen,"Komponen");
-        }else{
-            if(Sequel.mengedittf("utd_stok_darah","no_kantong=?",
-                "no_kantong=?,kode_komponen=?,golongan_darah=?,resus=?,"+
-                "tanggal_aftap=?,tanggal_kadaluarsa=?,asal_darah=?",8,new String[]{     
-                    NoKantong.getText(),KodeKomponen.getText(),GolonganDarah.getSelectedItem().toString(),
-                    Resus.getSelectedItem().toString(),Valid.SetTgl(Aftap.getSelectedItem()+""),
-                    Valid.SetTgl(Kadaluarsa.getSelectedItem()+""),Asal.getSelectedItem().toString(),
-                    tabMode.getValueAt(tbDokter.getSelectedRow(),0).toString()
-              })==true){
-                emptTeks();
+            return;
+        }
+
+        int modelRow = tbDokter.convertRowIndexToModel(viewRow);
+        String oldNoKantong = tabMode.getValueAt(modelRow, 0).toString();
+        String oldStatus = tabMode.getValueAt(modelRow, 7).toString();
+        String newStatus = CmbStatusDarah.getSelectedItem().toString();
+        if (!"Ada".equals(oldStatus) && !oldStatus.equals(newStatus)) {
+            JOptionPane.showMessageDialog(this,
+                    "Status kantong hanya dapat diubah menjadi Rusak dari status Ada.",
+                    "Perubahan Status Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if ("Ada".equals(oldStatus) && "Rusak".equals(newStatus)
+                && !updateExpiredStockStatus()) {
+            return;
+        }
+        String reason = AlasanKerusakan.getText().trim();
+        if ("Rusak".equals(newStatus) && reason.isEmpty()) {
+            Valid.textKosong(AlasanKerusakan, "Alasan Kerusakan");
+            return;
+        }
+
+        String sql = "update utd_stok_darah set no_kantong=?,kode_komponen=?,"
+                + "golongan_darah=?,resus=?,tanggal_aftap=?,tanggal_kadaluarsa=?,"
+                + "asal_darah=?,status=?,alasan_kerusakan=? "
+                + "where no_kantong=? and status=?";
+        try (PreparedStatement update = koneksi.prepareStatement(sql)) {
+            update.setString(1, NoKantong.getText().trim());
+            update.setString(2, KodeKomponen.getText().trim());
+            update.setString(3, GolonganDarah.getSelectedItem().toString());
+            update.setString(4, Resus.getSelectedItem().toString());
+            update.setString(5, Valid.SetTgl(Aftap.getSelectedItem() + ""));
+            update.setString(6, Valid.SetTgl(Kadaluarsa.getSelectedItem() + ""));
+            update.setString(7, Asal.getSelectedItem().toString());
+            update.setString(8, newStatus);
+            update.setString(9, "Rusak".equals(newStatus) ? reason : null);
+            update.setString(10, oldNoKantong);
+            update.setString(11, oldStatus);
+            if (update.executeUpdate() == 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Data kantong berubah atau tidak lagi tersedia. Muat ulang data sebelum mengubahnya.",
+                        "Data Berubah", JOptionPane.WARNING_MESSAGE);
                 tampil();
+                return;
             }
+            emptTeks();
+            tampil();
+        } catch (SQLException e) {
+            System.err.println("Gagal mengubah status stok darah: " + e);
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menyimpan perubahan stok darah.\n" + e.getMessage(),
+                    "Kesalahan", JOptionPane.ERROR_MESSAGE);
         }
 }//GEN-LAST:event_BtnEditActionPerformed
 
@@ -844,58 +1003,62 @@ public class UTDStokDarah extends javax.swing.JDialog {
 }//GEN-LAST:event_BtnEditKeyPressed
 
     private void BtnPrintActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPrintActionPerformed
-        if(tabMode.getRowCount()==0){            
-            JOptionPane.showMessageDialog(null,"Maaf, data sudah habis. Tidak ada data yang bisa anda print...!!!!");
-            BtnBatal.requestFocus();
-        }else if(tabMode.getRowCount()!=0){
-            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-            Map<String, Object> param = new HashMap<>(); 
-                param.put("namars",akses.getnamars());
-                param.put("alamatrs",akses.getalamatrs());
-                param.put("kotars",akses.getkabupatenrs());
-                param.put("propinsirs",akses.getpropinsirs());
-                param.put("kontakrs",akses.getkontakrs());
-                param.put("emailrs",akses.getemailrs());   
-                param.put("logo",Sequel.cariGambar("select setting.logo from setting"));                 
-            if(panelCari.isVisible()==false){
-                Valid.MyReportqry("rptUTDStokDarah.jasper","report","::[ Data Stok Darah ]::",
-                    "select utd_stok_darah.no_kantong,utd_komponen_darah.nama as darah,"+
-                    "utd_stok_darah.golongan_darah,utd_stok_darah.resus,"+
-                    "utd_stok_darah.tanggal_aftap,utd_stok_darah.tanggal_kadaluarsa,"+
-                    "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
-                    "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
-                    "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen "+
-                    "from utd_komponen_darah inner join utd_stok_darah "+
-                    "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
-                    "where utd_stok_darah.status='Ada' and utd_stok_darah.no_kantong like '%"+TCari.getText().trim()+"%' or "+
-                    "utd_stok_darah.status='Ada' and utd_komponen_darah.nama like '%"+TCari.getText().trim()+"%' or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.resus like '%"+TCari.getText().trim()+"%' or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.asal_darah like '%"+TCari.getText().trim()+"%' or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.status like '%"+TCari.getText().trim()+"%' "+
-                    "order by utd_stok_darah.tanggal_kadaluarsa",param);            
-            }else{
-                Valid.MyReportqry("rptUTDStokDarah.jasper","report","::[ Data Stok Darah ]::",
-                    "select utd_stok_darah.no_kantong,utd_komponen_darah.nama as darah,"+
-                    "utd_stok_darah.golongan_darah,utd_stok_darah.resus,"+
-                    "utd_stok_darah.tanggal_aftap,utd_stok_darah.tanggal_kadaluarsa,"+
-                    "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
-                    "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
-                    "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen "+
-                    "from utd_komponen_darah inner join utd_stok_darah "+
-                    "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
-                    "where utd_stok_darah.status='"+CmbCrStatus.getSelectedItem().toString()+"' and utd_stok_darah.resus='"+CmbCariResus.getSelectedItem().toString()+"' and "+
-                    "utd_stok_darah.golongan_darah='"+CmbCariGd.getSelectedItem().toString()+"' and utd_stok_darah.asal_darah='"+CmbCariAsal.getSelectedItem().toString()+"' and "+
-                    "utd_stok_darah.no_kantong like '%"+TCari.getText().trim()+"%' or "+
-                    "utd_stok_darah.status='"+CmbCrStatus.getSelectedItem().toString()+"' and utd_stok_darah.resus='"+CmbCariResus.getSelectedItem().toString()+"' and "+
-                    "utd_stok_darah.golongan_darah='"+CmbCariGd.getSelectedItem().toString()+"' and utd_stok_darah.asal_darah='"+CmbCariAsal.getSelectedItem().toString()+"' and "+
-                    "utd_komponen_darah.nama like '%"+TCari.getText().trim()+"%' "+
-                    " order by utd_stok_darah.tanggal_kadaluarsa",param);            
-            }
-            this.setCursor(Cursor.getDefaultCursor());
-        }        
+        Popup.show(BtnPrint, 0, BtnPrint.getHeight());
 }//GEN-LAST:event_BtnPrintActionPerformed
+
+    private void printStockReport(String reportType) {
+        if (!updateExpiredStockStatus()) {
+            return;
+        }
+
+        String title;
+        String reportName;
+        String statusFilter;
+        switch (reportType) {
+            case "tersedia":
+                title = "LAPORAN STOK DARAH TERSEDIA";
+                reportName = "rptUTDStokDarah.jasper";
+                statusFilter = "s.status='Ada' and s.tanggal_kadaluarsa>=curdate()";
+                break;
+            case "kadaluarsa":
+                title = "LAPORAN STOK DARAH KADALUARSA";
+                reportName = "rptUTDStokDarah.jasper";
+                statusFilter = "(s.status='Kadaluarsa' or "
+                        + "(s.status='Ada' and s.tanggal_kadaluarsa<curdate()))";
+                break;
+            case "rusak":
+                title = "LAPORAN STOK DARAH RUSAK";
+                reportName = "rptUTDStokDarahRusak.jasper";
+                statusFilter = "s.status='Rusak'";
+                break;
+            default:
+                throw new IllegalArgumentException("Jenis laporan stok darah tidak dikenal: " + reportType);
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("namars", akses.getnamars());
+        parameters.put("alamatrs", akses.getalamatrs());
+        parameters.put("kotars", akses.getkabupatenrs());
+        parameters.put("propinsirs", akses.getpropinsirs());
+        parameters.put("kontakrs", akses.getkontakrs());
+        parameters.put("emailrs", akses.getemailrs());
+        parameters.put("logo", Sequel.cariGambar("select setting.logo from setting"));
+        parameters.put("judul_laporan", title);
+
+        String query = "select s.no_kantong,k.nama as darah,s.golongan_darah,s.resus,"
+                + "s.tanggal_aftap,s.tanggal_kadaluarsa,s.asal_darah,s.status,"
+                + "k.jasa_sarana,k.paket_bhp,k.kso,k.manajemen,k.total,k.pembatalan,"
+                + "s.kode_komponen,s.alasan_kerusakan "
+                + "from utd_stok_darah s join utd_komponen_darah k on k.kode=s.kode_komponen "
+                + "where " + statusFilter
+                + " order by s.tanggal_kadaluarsa,s.no_kantong";
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            Valid.MyReportqry(reportName, "report", "::[ " + title + " ]::", query, parameters);
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+    }
 
     private void BtnPrintKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnPrintKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_SPACE){
@@ -934,12 +1097,18 @@ public class UTDStokDarah extends javax.swing.JDialog {
         }else if(KodeKomponen.getText().trim().equals("")||NamaKomponen.getText().trim().equals("")){
             Valid.textKosong(KodeKomponen,"Komponen");
         }else{
-            if(Sequel.menyimpantf("utd_stok_darah","?,?,?,?,?,?,?,?","Kode",8,new String[]{
+            String status = CmbStatusDarah.getSelectedItem().toString();
+            String reason = AlasanKerusakan.getText().trim();
+            if ("Rusak".equals(status) && reason.isEmpty()) {
+                Valid.textKosong(AlasanKerusakan, "Alasan Kerusakan");
+                return;
+            }
+            if(Sequel.menyimpantf("utd_stok_darah","?,?,?,?,?,?,?,?,?","Kode",9,new String[]{
                 NoKantong.getText(),KodeKomponen.getText(),GolonganDarah.getSelectedItem().toString(),
                 Resus.getSelectedItem().toString(),Valid.SetTgl(Aftap.getSelectedItem()+""),
                 Valid.SetTgl(Kadaluarsa.getSelectedItem()+""),Asal.getSelectedItem().toString(),
-                "Ada"
-              })==true){
+                status,"Rusak".equals(status) ? reason : null
+            })==true){
                 emptTeks();
                 tampil();
             }
@@ -978,10 +1147,6 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
 private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ChkInputActionPerformed
   isForm();                
 }//GEN-LAST:event_ChkInputActionPerformed
-
-    private void formWindowOpened(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowOpened
-        tampil();
-    }//GEN-LAST:event_formWindowOpened
 
     private void KodeKomponenKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KodeKomponenKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_PAGE_DOWN){
@@ -1132,7 +1297,29 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private widget.Table tbDokter;
     // End of variables declaration//GEN-END:variables
 
+    private boolean updateExpiredStockStatus() {
+        try (PreparedStatement update = koneksi.prepareStatement(
+                "update utd_stok_darah set status='Kadaluarsa' "
+                + "where status='Ada' and tanggal_kadaluarsa<curdate()")) {
+            update.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            System.err.println("Gagal memperbarui status stok darah kadaluarsa: " + e);
+            if (!expiredStatusUpdateErrorShown) {
+                JOptionPane.showMessageDialog(this,
+                        "Gagal memperbarui status stok darah kadaluarsa. "
+                        + "Pastikan upgrade_utdrs.sql sudah dijalankan.\n" + e.getMessage(),
+                        "Kesalahan", JOptionPane.ERROR_MESSAGE);
+                expiredStatusUpdateErrorShown = true;
+            }
+            return false;
+        }
+    }
+
     private void tampil() {
+        if (!updateExpiredStockStatus()) {
+            return;
+        }
         Valid.tabelKosong(tabMode);
         try{
             if(panelCari.isVisible()==false){
@@ -1143,14 +1330,16 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
                     "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
                     "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen "+
+                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen,"+
+                    "utd_stok_darah.alasan_kerusakan "+
                     "from utd_komponen_darah inner join utd_stok_darah "+
                     "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
-                    "where utd_stok_darah.status='Ada' and utd_stok_darah.no_kantong like ? or "+
-                    "utd_stok_darah.status='Ada' and utd_komponen_darah.nama like ? or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.resus like ? or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.asal_darah like ? or "+
-                    "utd_stok_darah.status='Ada' and utd_stok_darah.status like ? "+
+                    "where utd_stok_darah.status in ('Ada','Dipesan','Kadaluarsa','Rusak') and ("+
+                    "utd_stok_darah.no_kantong like ? or "+
+                    "utd_komponen_darah.nama like ? or "+
+                    "utd_stok_darah.resus like ? or "+
+                    "utd_stok_darah.asal_darah like ? or "+
+                    "utd_stok_darah.status like ?) "+
                     "order by utd_stok_darah.tanggal_kadaluarsa");
             }else{
                 ps=koneksi.prepareStatement(
@@ -1160,15 +1349,13 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
                     "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
                     "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen "+
+                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen,"+
+                    "utd_stok_darah.alasan_kerusakan "+
                     "from utd_komponen_darah inner join utd_stok_darah "+
                     "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
                     "where utd_stok_darah.status=? and utd_stok_darah.resus=? and "+
                     "utd_stok_darah.golongan_darah=? and utd_stok_darah.asal_darah=? and "+
-                    "utd_stok_darah.no_kantong like ? or "+
-                    "utd_stok_darah.status=? and utd_stok_darah.resus=? and "+
-                    "utd_stok_darah.golongan_darah=? and utd_stok_darah.asal_darah=? and "+
-                    "utd_komponen_darah.nama like ? "+
+                    "(utd_stok_darah.no_kantong like ? or utd_komponen_darah.nama like ?) "+
                     " order by utd_stok_darah.tanggal_kadaluarsa");
             }
             
@@ -1185,11 +1372,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     ps.setString(3,CmbCariGd.getSelectedItem().toString());
                     ps.setString(4,CmbCariAsal.getSelectedItem().toString());
                     ps.setString(5,"%"+TCari.getText().trim()+"%");
-                    ps.setString(6,CmbCrStatus.getSelectedItem().toString());
-                    ps.setString(7,CmbCariResus.getSelectedItem().toString());
-                    ps.setString(8,CmbCariGd.getSelectedItem().toString());
-                    ps.setString(9,CmbCariAsal.getSelectedItem().toString());
-                    ps.setString(10,"%"+TCari.getText().trim()+"%");
+                    ps.setString(6,"%"+TCari.getText().trim()+"%");
                 }
                     
                 rs=ps.executeQuery();
@@ -1199,11 +1382,16 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         rs.getString(4),rs.getString(5),rs.getString(6),
                         rs.getString(7),rs.getString(8),rs.getDouble(9),
                         rs.getDouble(10),rs.getDouble(11),rs.getDouble(12),
-                        rs.getDouble(13),rs.getDouble(14),rs.getString(15)
+                        rs.getDouble(13),rs.getDouble(14),rs.getString(15),
+                        rs.getString(16)
                     });
                 }
-            } catch (Exception e) {
-                System.out.println(e);
+            } catch (SQLException e) {
+                System.err.println("Gagal memuat data stok darah: " + e);
+                JOptionPane.showMessageDialog(this,
+                        "Gagal memuat data stok darah. Pastikan upgrade_utdrs.sql sudah dijalankan.\n"
+                                + e.getMessage(),
+                        "Kesalahan", JOptionPane.ERROR_MESSAGE);
             } finally{
                 if(rs!=null){
                     rs.close();
@@ -1213,7 +1401,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 }
             }
         }catch(Exception e){
-            System.out.println("Notifikasi : "+e);
+            System.err.println("Gagal menyiapkan pencarian stok darah: " + e);
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menyiapkan pencarian stok darah.\n" + e.getMessage(),
+                    "Kesalahan", JOptionPane.ERROR_MESSAGE);
         }
         LCount.setText(""+tabMode.getRowCount());
     }
@@ -1222,19 +1413,31 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         KodeKomponen.setText("");
         NamaKomponen.setText("");
         NoKantong.setText("");
+        CmbStatusDarah.setSelectedItem("Ada");
+        CmbStatusDarah.setEnabled(true);
+        AlasanKerusakan.setText("");
+        updateDamageReasonControl();
         NoKantong.requestFocus();
     }
 
     private void getData() {
-        if(tbDokter.getSelectedRow()!= -1){
-            NoKantong.setText(tbDokter.getValueAt(tbDokter.getSelectedRow(),0).toString());
-            KodeKomponen.setText(tbDokter.getValueAt(tbDokter.getSelectedRow(),14).toString());
-            NamaKomponen.setText(tbDokter.getValueAt(tbDokter.getSelectedRow(),1).toString());
-            GolonganDarah.setSelectedItem(tbDokter.getValueAt(tbDokter.getSelectedRow(),2).toString());
-            Resus.setSelectedItem(tbDokter.getValueAt(tbDokter.getSelectedRow(),3).toString());
-            Valid.SetTgl(Aftap,tbDokter.getValueAt(tbDokter.getSelectedRow(),4).toString());
-            Valid.SetTgl(Kadaluarsa,tbDokter.getValueAt(tbDokter.getSelectedRow(),5).toString());
-            Asal.setSelectedItem(tbDokter.getValueAt(tbDokter.getSelectedRow(),6).toString());
+        int viewRow = tbDokter.getSelectedRow();
+        if(viewRow != -1){
+            int row = tbDokter.convertRowIndexToModel(viewRow);
+            NoKantong.setText(tabMode.getValueAt(row,0).toString());
+            KodeKomponen.setText(tabMode.getValueAt(row,14).toString());
+            NamaKomponen.setText(tabMode.getValueAt(row,1).toString());
+            GolonganDarah.setSelectedItem(tabMode.getValueAt(row,2).toString());
+            Resus.setSelectedItem(tabMode.getValueAt(row,3).toString());
+            Valid.SetTgl(Aftap,tabMode.getValueAt(row,4).toString());
+            Valid.SetTgl(Kadaluarsa,tabMode.getValueAt(row,5).toString());
+            Asal.setSelectedItem(tabMode.getValueAt(row,6).toString());
+            String status = tabMode.getValueAt(row,7).toString();
+            CmbStatusDarah.setSelectedItem(status);
+            CmbStatusDarah.setEnabled("Ada".equals(status));
+            Object reason = tabMode.getValueAt(row,15);
+            AlasanKerusakan.setText(reason == null ? "" : reason.toString());
+            AlasanKerusakan.setEnabled("Rusak".equals(status));
         }
     }
 
@@ -1248,11 +1451,15 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         BtnEdit.setEnabled(akses.getutd_stok_darah());
         BtnPrint.setEnabled(akses.getutd_stok_darah());
     }
-    
+
+    void refreshStockList() {
+        tampil();
+    }
+
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,158));
+            PanelInput.setPreferredSize(new Dimension(WIDTH,188));
             FormInput.setVisible(true);      
             ChkInput.setVisible(true);
         }else if(ChkInput.isSelected()==false){           

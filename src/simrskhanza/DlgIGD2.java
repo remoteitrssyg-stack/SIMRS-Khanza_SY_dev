@@ -26,6 +26,7 @@ import bridging.CoronaPasien;
 import bridging.DlgDataTB;
 import bridging.ICareRiwayatPerawatan;
 import bridging.ICareRiwayatPerawatanFKTP;
+import utdrs.UTDFormPermintaanDarah;
 import surat.SuratKontrol;
 import bridging.INACBGPerawatanCorona;
 import bridging.InhealthDataSJP;
@@ -326,6 +327,7 @@ public final class DlgIGD2 extends javax.swing.JDialog {
     public DlgIGD2(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        initMenuPermintaanDarah();
         initLaporanTindakan();
         initIGD();
         aturLegendaWarna();
@@ -8324,6 +8326,50 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             }                
         }
     }//GEN-LAST:event_SuratKontrolActionPerformed
+
+    private void initMenuPermintaanDarah() {
+        javax.swing.JMenuItem requestBlood = new javax.swing.JMenuItem("Permintaan Darah");
+        requestBlood.setBackground(new java.awt.Color(255, 255, 254));
+        requestBlood.setFont(new java.awt.Font("Tahoma", 0, 11));
+        requestBlood.setForeground(new java.awt.Color(50, 50, 50));
+        requestBlood.setIcon(new javax.swing.ImageIcon(
+                getClass().getResource("/picture/category.png")));
+        requestBlood.setPreferredSize(new java.awt.Dimension(170, 26));
+        requestBlood.addActionListener(event -> openBloodRequestForm(tbPetugas, 2));
+
+        int labMenuIndex = MnPermintaan.getPopupMenu().getComponentIndex(MnPermintaanLab);
+        if (labMenuIndex < 0) {
+            throw new IllegalStateException("Menu permintaan laboratorium tidak ditemukan.");
+        }
+        MnPermintaan.insert(requestBlood, labMenuIndex + 1);
+    }
+
+    private void openBloodRequestForm(JTable patientTable, int noRawatColumn) {
+        int selectedRow = patientTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Pilih pasien IGD terlebih dahulu.",
+                    "Pasien Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+            patientTable.requestFocus();
+            return;
+        }
+        int modelRow = patientTable.convertRowIndexToModel(selectedRow);
+        Object value = patientTable.getModel().getValueAt(modelRow, noRawatColumn);
+        String noRawat = value == null ? "" : value.toString().trim();
+        if (noRawat.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nomor rawat pasien IGD tidak ditemukan.",
+                    "Data Pasien Tidak Lengkap", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            UTDFormPermintaanDarah form = new UTDFormPermintaanDarah(this, false, noRawat);
+            form.setLocationRelativeTo(internalFrame1);
+            form.setVisible(true);
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+    }
 
     private void MnPermintaanLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnPermintaanLabActionPerformed
         if(tabMode.getRowCount()==0){

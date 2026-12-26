@@ -352,7 +352,10 @@ public final class UTDDonor extends javax.swing.JDialog {
             });
         }
 
-        
+        emptTeks();
+        tampil();
+        tampilMedis();
+        tampilNonMedis();
     }
 
 
@@ -606,9 +609,6 @@ public final class UTDDonor extends javax.swing.JDialog {
         addWindowListener(new java.awt.event.WindowAdapter() {
             public void windowActivated(java.awt.event.WindowEvent evt) {
                 formWindowActivated(evt);
-            }
-            public void windowOpened(java.awt.event.WindowEvent evt) {
-                formWindowOpened(evt);
             }
         });
 
@@ -1467,12 +1467,6 @@ public final class UTDDonor extends javax.swing.JDialog {
     private void NomorDonorKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_NomorDonorKeyPressed
       Valid.pindah(evt,TCari,Tanggal);
 }//GEN-LAST:event_NomorDonorKeyPressed
-
-    private void formWindowOpened(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowOpened
-        emptTeks();
-        tampilMedis();
-        tampilNonMedis();
-    }//GEN-LAST:event_formWindowOpened
 
     private void TCariMedisKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TCariMedisKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_ENTER){

@@ -6,13 +6,13 @@ import fungsi.koneksiDB;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -60,7 +60,6 @@ public class UTDPermintaanDarah extends JDialog {
     private final JButton handoverButton = new JButton("Serahkan");
     private final JButton cancelButton = new JButton("Hapus Permintaan");
     private final JButton bagsButton = new JButton("Lihat Kantong");
-    private final JButton historyButton = new JButton("Riwayat");
 
     public UTDPermintaanDarah(Frame parent, boolean modal) {
         super(parent, modal);
@@ -115,7 +114,6 @@ public class UTDPermintaanDarah extends JDialog {
         actions.add(handoverButton);
         actions.add(cancelButton);
         actions.add(bagsButton);
-        actions.add(historyButton);
         add(actions, BorderLayout.SOUTH);
 
         searchButton.addActionListener(this::searchAction);
@@ -135,7 +133,6 @@ public class UTDPermintaanDarah extends JDialog {
         handoverButton.addActionListener(event -> changeStatus("Diserahkan"));
         cancelButton.addActionListener(event -> changeStatus("Dibatalkan"));
         bagsButton.addActionListener(event -> showBags());
-        historyButton.addActionListener(event -> showHistory());
 
         setSize(1250, 560);
         setLocationRelativeTo(parent);
@@ -249,6 +246,10 @@ public class UTDPermintaanDarah extends JDialog {
                     + targetStatus + ".", "Status Tidak Valid", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        boolean reviewedBeforeVerification = "Diverifikasi".equals(targetStatus);
+        if (reviewedBeforeVerification && !reviewRequestBeforeVerification(id)) {
+            return;
+        }
 
         String note = "";
         if ("Ditolak".equals(targetStatus) || "Dibatalkan".equals(targetStatus)) {
@@ -286,21 +287,158 @@ public class UTDPermintaanDarah extends JDialog {
                     + "di riwayat. Jika kantong sudah direservasi, stok akan dikembalikan.";
             confirmationTitle = "Hapus Permintaan";
         }
-        int confirm = JOptionPane.showConfirmDialog(this,
-                confirmationMessage, confirmationTitle, JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) {
-            return;
+        if (!reviewedBeforeVerification) {
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    confirmationMessage, confirmationTitle, JOptionPane.YES_NO_OPTION);
+            if (confirm != JOptionPane.YES_OPTION) {
+                return;
+            }
         }
 
         try {
             updateRequestStatus(id, targetStatus, note);
             tampil();
+            if ("Disetujui".equals(targetStatus)) {
+                JOptionPane.showMessageDialog(this,
+                        "Permintaan darah #" + id + " berhasil disetujui.\n"
+                        + "Stok yang sesuai otomatis dibooking dengan status Dipesan "
+                        + "dan ditandai kuning pada daftar Stok Darah.\n"
+                        + "Pilih kembali tab Stok Darah untuk melihat daftar terbaru.",
+                        "Reservasi Stok Berhasil", JOptionPane.INFORMATION_MESSAGE);
+            }
         } catch (IllegalStateException failure) {
             JOptionPane.showMessageDialog(this, failure.getMessage(),
                     "Permintaan Tidak Dapat Diproses", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException failure) {
             showDatabaseError(failure);
         }
+    }
+
+    private boolean reviewRequestBeforeVerification(long id) {
+        String sql = "select p.status,date_format(p.tgl_permintaan,'%d-%m-%Y %H:%i:%s'),"
+                + "p.no_rawat,ifnull(r.no_rkm_medis,'-'),ifnull(ps.nm_pasien,'-'),"
+                + "case when r.status_lanjut='Ranap' then 'Rawat Inap' "
+                + "when r.status_lanjut='Ralan' then 'Rawat Jalan' else 'Tidak diketahui' end,"
+                + "ifnull(k.nama,p.kode_komponen),p.golongan_darah,p.resus,p.jumlah,"
+                + "ifnull(nullif(trim(p.indikasi),''),'-'),"
+                + "coalesce(nullif(pt.nama,''),nullif(p.nip_perawat,''),'-'),"
+                + "ifnull(ps.jk,'-'),"
+                + "ifnull(timestampdiff(year,ps.tgl_lahir,date(p.tgl_permintaan)),'-') "
+                + "from utd_permintaan_darah p "
+                + "left join reg_periksa r on r.no_rawat=p.no_rawat "
+                + "left join pasien ps on ps.no_rkm_medis=r.no_rkm_medis "
+                + "left join utd_komponen_darah k on k.kode=p.kode_komponen "
+                + "left join petugas pt on pt.nip=p.nip_perawat "
+                + "where p.id_permintaan=?";
+        try {
+            Connection connection = getConnection();
+            String noRawat;
+            StringBuilder details;
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setLong(1, id);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        JOptionPane.showMessageDialog(this,
+                                "Permintaan tidak ditemukan. Muat ulang daftar sebelum melanjutkan.",
+                                "Permintaan Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
+                        return false;
+                    }
+                    if (!"Baru".equals(result.getString(1))) {
+                        JOptionPane.showMessageDialog(this,
+                                "Status permintaan telah berubah. Muat ulang daftar sebelum melanjutkan.",
+                                "Status Berubah", JOptionPane.WARNING_MESSAGE);
+                        return false;
+                    }
+
+                    noRawat = result.getString(3);
+                    details = new StringBuilder()
+                            .append("DATA PASIEN\n")
+                            .append("Nama              : ").append(reviewValue(result, 5)).append('\n')
+                            .append("No. Rekam Medis   : ").append(reviewValue(result, 4)).append('\n')
+                            .append("No. Rawat         : ").append(reviewValue(result, 3)).append('\n')
+                            .append("Jenis Rawat       : ").append(reviewValue(result, 6)).append('\n')
+                            .append("Jenis Kelamin     : ").append(reviewValue(result, 13)).append('\n')
+                            .append("Umur saat meminta : ").append(reviewValue(result, 14))
+                            .append(" tahun\n\n")
+                            .append("DATA PERMINTAAN DARI FORMULIR\n")
+                            .append("No. Permintaan    : ").append(id).append('\n')
+                            .append("Waktu Permintaan  : ").append(reviewValue(result, 2)).append('\n')
+                            .append("Komponen          : ").append(reviewValue(result, 7)).append('\n')
+                            .append("Golongan/Rhesus   : ").append(reviewValue(result, 8))
+                            .append(' ').append(reviewValue(result, 9)).append('\n')
+                            .append("Jumlah Kantong    : ").append(result.getInt(10)).append('\n')
+                            .append("Indikasi Klinis   : ").append(reviewValue(result, 11)).append('\n')
+                            .append("Pengirim          : ").append(reviewValue(result, 12));
+                }
+            }
+
+            details.append("\n\nHASIL LAB GOLONGAN DARAH / RHESUS\n")
+                    .append(loadVerifiedBloodTypeResults(connection, noRawat))
+                    .append("\n\nPastikan identitas pasien dan data permintaan sudah sesuai.");
+            JTextArea review = new JTextArea(details.toString(), 18, 58);
+            review.setEditable(false);
+            review.setLineWrap(true);
+            review.setWrapStyleWord(true);
+            review.setFont(new Font("Tahoma", Font.PLAIN, 12));
+            review.setCaretPosition(0);
+            JScrollPane scroll = new JScrollPane(review);
+            scroll.setPreferredSize(new Dimension(620, 390));
+            Object[] options = {"Lanjut Verifikasi", "Kembali"};
+            int choice = JOptionPane.showOptionDialog(this, scroll,
+                    "Review Pasien dan Permintaan Darah",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                    null, options, options[1]);
+            return choice == 0;
+        } catch (SQLException failure) {
+            showDatabaseError(failure);
+            return false;
+        }
+    }
+
+    private String loadVerifiedBloodTypeResults(Connection connection, String noRawat)
+            throws SQLException {
+        String sql = "select group_concat(concat(date_format(lab.tgl_hasil,'%d-%m-%Y'),' ',"
+                + "time_format(lab.jam_hasil,'%H:%i'),' | ',trim(template.Pemeriksaan),': ',"
+                + "trim(detail.nilai),' [petugas: ',"
+                + "ifnull(nullif(petugas_lab.nama,''),periksa.nip),'; dokter: ',"
+                + "ifnull(nullif(dokter_lab.nm_dokter,''),periksa.kd_dokter),']') "
+                + "order by lab.tgl_hasil desc,lab.jam_hasil desc,lab.noorder desc,template.urut "
+                + "separator '; ') from permintaan_lab lab "
+                + "join periksa_lab periksa on periksa.no_rawat=lab.no_rawat "
+                + "and periksa.tgl_periksa=lab.tgl_hasil and periksa.jam=lab.jam_hasil "
+                + "join detail_periksa_lab detail on detail.no_rawat=periksa.no_rawat "
+                + "and detail.kd_jenis_prw=periksa.kd_jenis_prw "
+                + "and detail.tgl_periksa=periksa.tgl_periksa and detail.jam=periksa.jam "
+                + "join template_laboratorium template on template.id_template=detail.id_template "
+                + "and template.kd_jenis_prw=detail.kd_jenis_prw "
+                + "left join petugas petugas_lab on petugas_lab.nip=periksa.nip "
+                + "left join dokter dokter_lab on dokter_lab.kd_dokter=periksa.kd_dokter "
+                + "where lab.no_rawat=? and lab.tgl_hasil is not null "
+                + "and lab.tgl_hasil<>'0000-00-00' and lab.jam_hasil is not null "
+                + "and lab.jam_hasil<>'00:00:00' and trim(ifnull(detail.nilai,''))<>'' "
+                + "and (lower(template.Pemeriksaan) like '%golongan%' "
+                + "or lower(template.Pemeriksaan) like '%gol. darah%' "
+                + "or lower(template.Pemeriksaan) like '%gol darah%' "
+                + "or lower(template.Pemeriksaan) like '%abo%' "
+                + "or lower(template.Pemeriksaan) like '%rhesus%' "
+                + "or lower(template.Pemeriksaan) like '%resus%')";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, noRawat);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    String labResults = result.getString(1);
+                    if (labResults != null && !labResults.trim().isEmpty()) {
+                        return labResults;
+                    }
+                }
+            }
+        }
+        return "Belum ada hasil lab golongan darah/Rhesus terverifikasi.";
+    }
+
+    private String reviewValue(ResultSet result, int column) throws SQLException {
+        String value = result.getString(column);
+        return value == null || value.trim().isEmpty() ? "-" : value;
     }
 
     private void updateRequestStatus(long id, String targetStatus, String note)
@@ -496,7 +634,7 @@ public class UTDPermintaanDarah extends JDialog {
         }
         try (PreparedStatement updateStock = connection.prepareStatement(
                     "update utd_stok_darah set status=if(tanggal_kadaluarsa<curdate(),"
-                    + "'Dimusnahkan','Ada') where no_kantong=? and status='Dipesan'");
+                    + "'Kadaluarsa','Ada') where no_kantong=? and status='Dipesan'");
              PreparedStatement updateReservation = connection.prepareStatement(
                     "update utd_permintaan_darah_kantong set status='Dibatalkan' "
                     + "where id_permintaan=? and no_kantong=? and status='Dipesan'")) {
@@ -562,46 +700,6 @@ public class UTDPermintaanDarah extends JDialog {
         }
     }
 
-    private void showHistory() {
-        long id = selectedRequestId();
-        if (id < 0) {
-            return;
-        }
-        StringBuilder text = new StringBuilder();
-        try (PreparedStatement statement = getConnection().prepareStatement(
-                "select h.waktu,h.status_sebelumnya,h.status_baru,h.nip_utd,"
-                + "ifnull(p.nama,''),ifnull(h.catatan,'') "
-                + "from utd_permintaan_darah_riwayat h "
-                + "left join petugas p on p.nip=h.nip_utd "
-                + "where h.id_permintaan=? order by h.waktu,h.id_riwayat")) {
-            statement.setLong(1, id);
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    Timestamp time = result.getTimestamp(1);
-                    text.append(time).append(" | ")
-                            .append(result.getString(2) == null ? "(baru)" : result.getString(2))
-                            .append(" -> ").append(result.getString(3))
-                            .append(" | ").append(result.getString(5))
-                            .append(" (").append(result.getString(4)).append(")");
-                    if (!result.getString(6).isEmpty()) {
-                        text.append(" | ").append(result.getString(6));
-                    }
-                    text.append('\n');
-                }
-            }
-            if (text.length() == 0) {
-                text.append("Belum ada perubahan status yang tercatat.");
-            }
-            JTextArea area = new JTextArea(text.toString(), 12, 75);
-            area.setEditable(false);
-            area.setCaretPosition(0);
-            JOptionPane.showMessageDialog(this, new JScrollPane(area),
-                    "Riwayat Permintaan #" + id, JOptionPane.INFORMATION_MESSAGE);
-        } catch (SQLException failure) {
-            showDatabaseError(failure);
-        }
-    }
-
     private long selectedRequestId() {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -629,7 +727,6 @@ public class UTDPermintaanDarah extends JDialog {
         cancelButton.setEnabled("Baru".equals(status) || "Diverifikasi".equals(status)
                 || "Disetujui".equals(status) || "Disiapkan".equals(status));
         bagsButton.setEnabled(selected);
-        historyButton.setEnabled(selected);
     }
 
     private boolean isAllowedTransition(String current, String target) {

@@ -118,6 +118,11 @@ public class UTDRSMain extends JPanel {
             form.isCek();
             return form;
         });
+        addFormTab("Riwayat Transaksi Darah", akses.getutd_penyerahan_darah(), () -> {
+            UTDRiwayatTransaksiDarah form = new UTDRiwayatTransaksiDarah(parent, false);
+            form.isCek();
+            return form;
+        });
         addFormTab("Stok Darah", akses.getutd_stok_darah(), () -> {
             UTDStokDarah form = new UTDStokDarah(parent, false);
             form.isCek();
@@ -178,7 +183,6 @@ public class UTDRSMain extends JPanel {
             return;
         }
         tabs.addChangeListener(event -> loadSelectedTab());
-        loadSelectedTab();
     }
 
     private void addFormTab(String title, boolean allowed, Supplier<JDialog> formFactory) {
@@ -193,19 +197,34 @@ public class UTDRSMain extends JPanel {
 
     private void loadSelectedTab() {
         for (FormTab tab : formTabs) {
-            if (tab.panel == tabs.getSelectedComponent() && !tab.loaded) {
-                JDialog form = tab.formFactory.get();
-                Container formContent = form.getContentPane();
-                form.setContentPane(new JPanel());
-                tab.panel.add(formContent, BorderLayout.CENTER);
-                UTDRSTheme.apply(formContent);
-                tab.form = form;
-                tab.loaded = true;
-                tab.panel.revalidate();
-                tab.panel.repaint();
+            if (tab.panel == tabs.getSelectedComponent()) {
+                boolean alreadyLoaded = tab.loaded;
+                loadTab(tab);
+                if (alreadyLoaded && tab.form instanceof UTDStokDarah) {
+                    ((UTDStokDarah) tab.form).refreshStockList();
+                }
                 return;
             }
         }
+    }
+
+    public void activateSelectedTab() {
+        loadSelectedTab();
+    }
+
+    private void loadTab(FormTab tab) {
+        if (tab.loaded) {
+            return;
+        }
+        JDialog form = tab.formFactory.get();
+        Container formContent = form.getContentPane();
+        form.setContentPane(new JPanel());
+        tab.panel.add(formContent, BorderLayout.CENTER);
+        UTDRSTheme.apply(formContent);
+        tab.form = form;
+        tab.loaded = true;
+        tab.panel.revalidate();
+        tab.panel.repaint();
     }
 
     private static final class FormTab {

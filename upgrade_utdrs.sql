@@ -1,5 +1,20 @@
 ALTER TABLE `utd_stok_darah`
-  MODIFY `status` enum('Ada','Dipesan','Diambil','Dimusnahkan') DEFAULT NULL;
+  MODIFY `status` enum('Ada','Dipesan','Diambil','Dimusnahkan','Kadaluarsa','Rusak') DEFAULT NULL;
+
+SET @utd_add_damage_reason = IF(
+  (SELECT COUNT(*) FROM information_schema.columns
+   WHERE table_schema=DATABASE()
+     AND table_name='utd_stok_darah'
+     AND column_name='alasan_kerusakan')=0,
+  'ALTER TABLE `utd_stok_darah` ADD COLUMN `alasan_kerusakan` varchar(255) DEFAULT NULL',
+  'SELECT 1');
+PREPARE utd_add_damage_reason_stmt FROM @utd_add_damage_reason;
+EXECUTE utd_add_damage_reason_stmt;
+DEALLOCATE PREPARE utd_add_damage_reason_stmt;
+
+UPDATE `utd_stok_darah`
+SET `status`='Kadaluarsa'
+WHERE `status`='Ada' AND `tanggal_kadaluarsa` < CURDATE();
 
 CREATE TABLE IF NOT EXISTS `utd_permintaan_darah` (
   `id_permintaan` bigint(20) unsigned NOT NULL AUTO_INCREMENT,

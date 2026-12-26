@@ -10952,20 +10952,41 @@ public class frmUtama extends javax.swing.JFrame {
                     "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        if (panelUTDRS == null) {
+        if (panelUTDRS == null || panelUTDRS.getParent() != PanelWall) {
             borderPanelWallSebelumUTDRS = PanelWall.getBorder();
+        }
+        if (panelUTDRS == null) {
+            panelUTDRS = new UTDRSMain(this, this::tutupPanelUTDRS);
         }
         isTutup();
         DlgHome.dispose();
-        if (panelUTDRS != null) {
-            PanelWall.remove(panelUTDRS);
-        }
+        PanelWall.remove(panelUTDRS);
         PanelWall.remove(panelJudul);
         PanelWall.setBorder(javax.swing.BorderFactory.createEmptyBorder());
-        panelUTDRS = new UTDRSMain(this, this::tutupPanelUTDRS);
         PanelWall.add(panelUTDRS, java.awt.BorderLayout.CENTER);
         PanelWall.revalidate();
         PanelWall.repaint();
+        panelUTDRS.activateSelectedTab();
+    }
+
+    private void praMuatUTDRS() {
+        muatDialogDiEdt("utdrs", () -> {
+            if (panelUTDRS == null && UTDRSMain.isAdmin() && UTDRSMain.hasAccess()) {
+                panelUTDRS = new UTDRSMain(this, this::tutupPanelUTDRS);
+            }
+        });
+    }
+
+    private void jadwalkanPraMuatUTDRS() {
+        javax.swing.Timer timer = new javax.swing.Timer(1200, event -> {
+            if (sesiAdmin && UTDRSMain.hasAccess()) {
+                Thread preloadUTDRS = new Thread(this::praMuatUTDRS, "preload-utdrs");
+                preloadUTDRS.setDaemon(true);
+                preloadUTDRS.start();
+            }
+        });
+        timer.setRepeats(false);
+        timer.start();
     }
 
     private void tutupPanelUTDRS() {
@@ -10978,6 +10999,21 @@ public class frmUtama extends javax.swing.JFrame {
             PanelWall.revalidate();
             PanelWall.repaint();
         }
+    }
+
+    private void resetPanelUTDRS() {
+        if (panelUTDRS == null) {
+            return;
+        }
+        if (panelUTDRS.getParent() == PanelWall) {
+            PanelWall.remove(panelUTDRS);
+            PanelWall.add(panelJudul, java.awt.BorderLayout.PAGE_END);
+            PanelWall.setBorder(borderPanelWallSebelumUTDRS);
+            PanelWall.revalidate();
+            PanelWall.repaint();
+        }
+        panelUTDRS = null;
+        borderPanelWallSebelumUTDRS = null;
     }
 
     /**
@@ -11109,6 +11145,7 @@ public class frmUtama extends javax.swing.JFrame {
             lblStts.setText("Status Admin : ");
             lblUser.setText("Log Out");
             BtnMenu.setEnabled(false);
+            resetPanelUTDRS();
             akses.setLogOut();
             resetCacheSubmenu();
             isTutup();
@@ -17800,6 +17837,9 @@ private void MnGantiPasswordBtnLogActionPerformed(java.awt.event.ActionEvent evt
             kunciSesi.start();
             resetCacheSubmenu();
             jalankanKlienSuperAdmin(user);
+            if (sesiAdmin) {
+                jadwalkanPraMuatUTDRS();
+            }
         } catch (RuntimeException failure) {
             LoginFailureDiagnostics.log(failure);
             pemantauSesi.discard(tiket);

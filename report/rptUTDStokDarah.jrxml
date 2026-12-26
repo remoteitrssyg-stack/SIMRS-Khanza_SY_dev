@@ -10,6 +10,7 @@
 	<parameter name="kontakrs" class="java.lang.String"/>
 	<parameter name="emailrs" class="java.lang.String"/>
 	<parameter name="logo" class="java.io.InputStream"/>
+	<parameter name="judul_laporan" class="java.lang.String"/>
 	<queryString>
 		<![CDATA[select utd_stok_darah.no_kantong,utd_komponen_darah.nama as darah,
 utd_stok_darah.golongan_darah,utd_stok_darah.resus,
@@ -97,13 +98,13 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 				</textElement>
 				<textFieldExpression class="java.lang.String"><![CDATA[$P{alamatrs}+", "+$P{kotars}+", "+$P{propinsirs}]]></textFieldExpression>
 			</textField>
-			<staticText>
+			<textField isBlankWhenNull="true">
 				<reportElement x="65" y="52" width="424" height="23"/>
 				<textElement textAlignment="Center" lineSpacing="Single">
 					<font fontName="Tahoma" size="11" isBold="false"/>
 				</textElement>
-				<text><![CDATA[DATA STOK DARAH]]></text>
-			</staticText>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{judul_laporan}]]></textFieldExpression>
+			</textField>
 			<line>
 				<reportElement x="0" y="48" width="555" height="1"/>
 				<graphicElement>

@@ -34452,7 +34452,8 @@ CREATE TABLE `utd_stok_darah` (
   `tanggal_aftap` date DEFAULT NULL,
   `tanggal_kadaluarsa` date DEFAULT NULL,
   `asal_darah` enum('Hibah','Beli','Produksi Sendiri') DEFAULT NULL,
-  `status` enum('Ada','Dipesan','Diambil','Dimusnahkan') DEFAULT NULL,
+  `status` enum('Ada','Dipesan','Diambil','Dimusnahkan','Kadaluarsa','Rusak') DEFAULT NULL,
+  `alasan_kerusakan` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`no_kantong`),
   KEY `kode_komponen` (`kode_komponen`),
   CONSTRAINT `utd_stok_darah_ibfk_1` FOREIGN KEY (`kode_komponen`) REFERENCES `utd_komponen_darah` (`kode`) ON UPDATE CASCADE
@@ -34465,7 +34466,7 @@ CREATE TABLE `utd_stok_darah` (
 
 LOCK TABLES `utd_stok_darah` WRITE;
 /*!40000 ALTER TABLE `utd_stok_darah` DISABLE KEYS */;
-INSERT INTO `utd_stok_darah` VALUES ('FFP2024/01/UTD0001','FFP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil'),('FP2024/01/UTD0001','FP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil'),('PA2024/01/UTD0001','PA','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada'),('PA44664','PA','O','(+)','2024-01-13','2024-01-18','Beli','Diambil'),('PRC2024/01/UTD0001','PRC','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada'),('PRP2024/01/UTD0001','PRP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada'),('WB2024/01/UTD0001','WB','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada'),('WRC2024/01/UTD0001','WRC','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada');
+INSERT INTO `utd_stok_darah` VALUES ('FFP2024/01/UTD0001','FFP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil',NULL),('FP2024/01/UTD0001','FP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Diambil',NULL),('PA2024/01/UTD0001','PA','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada',NULL),('PA44664','PA','O','(+)','2024-01-13','2024-01-18','Beli','Diambil',NULL),('PRC2024/01/UTD0001','PRC','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada',NULL),('PRP2024/01/UTD0001','PRP','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada',NULL),('WB2024/01/UTD0001','WB','O','(+)','2024-01-13','2024-02-12','Produksi Sendiri','Ada',NULL),('WRC2024/01/UTD0001','WRC','O','(+)','2024-01-13','2024-01-18','Produksi Sendiri','Ada',NULL);
 /*!40000 ALTER TABLE `utd_stok_darah` ENABLE KEYS */;
 UNLOCK TABLES;
 

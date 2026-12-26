@@ -11,6 +11,7 @@ import bridging.DlgDataTB;
 import bridging.ICareRiwayatPerawatan;
 import bridging.ICareRiwayatPerawatanFKTP;
 import permintaan.DlgBookingOperasi;
+import utdrs.UTDFormPermintaanDarah;
 import surat.SuratKontrol;
 import bridging.INACBGPerawatanCorona;
 import bridging.InhealthDataSJP;
@@ -283,6 +284,7 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
     public DlgKasirRalan(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        initMenuPermintaanDarah();
         initLaporanTindakan();
         initKasirRalan();
 
@@ -10876,6 +10878,57 @@ private void MnDataPemberianObatActionPerformed(java.awt.event.ActionEvent evt) 
             Sequel.queryu("delete from booking_operasi where no_rawat='"+TNoRw.getText()+"'");
         }
     }//GEN-LAST:event_MnHapusBookingOperasiActionPerformed
+
+    private void initMenuPermintaanDarah() {
+        addMenuPermintaanDarah(MnPermintaan, MnPermintaanLab, tbKasirRalan, 11);
+        addMenuPermintaanDarah(MnPermintaan1, MnPermintaanLab1, tbKasirRalan2, 10);
+    }
+
+    private void addMenuPermintaanDarah(javax.swing.JMenu requestMenu,
+            javax.swing.JMenuItem labMenu, JTable patientTable, int noRawatColumn) {
+        javax.swing.JMenuItem requestBlood = new javax.swing.JMenuItem("Permintaan Darah");
+        requestBlood.setBackground(new java.awt.Color(255, 255, 254));
+        requestBlood.setFont(new java.awt.Font("Tahoma", 0, 11));
+        requestBlood.setForeground(new java.awt.Color(50, 50, 50));
+        requestBlood.setIcon(new javax.swing.ImageIcon(
+                getClass().getResource("/picture/category.png")));
+        requestBlood.setPreferredSize(new java.awt.Dimension(170, 26));
+        requestBlood.addActionListener(event ->
+                openBloodRequestForm(patientTable, noRawatColumn));
+
+        int labMenuIndex = requestMenu.getPopupMenu().getComponentIndex(labMenu);
+        if (labMenuIndex < 0) {
+            throw new IllegalStateException("Menu permintaan laboratorium tidak ditemukan.");
+        }
+        requestMenu.insert(requestBlood, labMenuIndex + 1);
+    }
+
+    private void openBloodRequestForm(JTable patientTable, int noRawatColumn) {
+        int selectedRow = patientTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Pilih pasien rawat jalan terlebih dahulu.",
+                    "Pasien Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+            patientTable.requestFocus();
+            return;
+        }
+        int modelRow = patientTable.convertRowIndexToModel(selectedRow);
+        Object value = patientTable.getModel().getValueAt(modelRow, noRawatColumn);
+        String noRawat = value == null ? "" : value.toString().trim();
+        if (noRawat.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nomor rawat pasien tidak ditemukan.",
+                    "Data Pasien Tidak Lengkap", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            UTDFormPermintaanDarah form = new UTDFormPermintaanDarah(this, false, noRawat);
+            form.setLocationRelativeTo(internalFrame1);
+            form.setVisible(true);
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+    }
 
     private void MnPermintaanLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnPermintaanLabActionPerformed
         if(tabModekasir.getRowCount()==0){
