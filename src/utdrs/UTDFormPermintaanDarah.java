@@ -18,13 +18,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -33,10 +32,12 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
+import javax.swing.table.AbstractTableModel;
 
 public class UTDFormPermintaanDarah extends JDialog {
     private static final Color BACKGROUND = new Color(245, 248, 250);
@@ -49,7 +50,9 @@ public class UTDFormPermintaanDarah extends JDialog {
     private final JTextField patientNameField = readOnlyField();
     private final JTextField payerField = readOnlyField();
     private final JTextField sepField = readOnlyField();
-    private final JComboBox<HasilLabDarah> verifiedLabField = new JComboBox<>();
+    private final JLabel careTypeLabel = new JLabel("UTDRS");
+    private final JTextField verifiedLabSummaryField = readOnlyField();
+    private final JButton chooseVerifiedLabButton = new JButton();
     private final JComboBox<KomponenDarah> componentField = new JComboBox<>();
     private final JComboBox<String> bloodGroupField = new JComboBox<>();
     private final JComboBox<String> rhesusField = new JComboBox<>();
@@ -59,11 +62,13 @@ public class UTDFormPermintaanDarah extends JDialog {
     private final JButton sendButton = new JButton("Kirim Permintaan");
     private final JLabel stockHint = new JLabel(
             "Pilih golongan darah dan rhesus untuk melihat stok yang tersedia.");
+    private final List<LabResultOption> verifiedLabResults = new ArrayList<>();
     private JPanel sepContainer;
     private JScrollPane formScrollPane;
     private boolean patientLoaded;
     private boolean updatingChoices;
     private String patientBloodGroup = "";
+    private HasilLabDarah selectedVerifiedLabResult;
 
     public UTDFormPermintaanDarah(Dialog parent, boolean modal, String noRawat) {
         super(parent, modal);
@@ -74,11 +79,7 @@ public class UTDFormPermintaanDarah extends JDialog {
 
         patientLoaded = loadPatient();
         loadVerifiedLabResults();
-        verifiedLabField.addActionListener(event -> {
-            if (!updatingChoices) {
-                applyVerifiedLabResult();
-            }
-        });
+        chooseVerifiedLabButton.addActionListener(event -> chooseVerifiedLabResult());
         bloodGroupField.addActionListener(event -> {
             if (!updatingChoices) {
                 refreshAvailableRhesus(false);
@@ -114,16 +115,15 @@ public class UTDFormPermintaanDarah extends JDialog {
         header.setOpaque(false);
         JPanel heading = new JPanel(new java.awt.GridLayout(0, 1, 0, 3));
         heading.setOpaque(false);
-        JLabel eyebrow = new JLabel("UTDRS  /  RAWAT INAP");
-        eyebrow.setFont(eyebrow.getFont().deriveFont(java.awt.Font.BOLD, 10f));
-        eyebrow.setForeground(new Color(12, 132, 82));
+        careTypeLabel.setFont(careTypeLabel.getFont().deriveFont(java.awt.Font.BOLD, 10f));
+        careTypeLabel.setForeground(new Color(12, 132, 82));
         JLabel title = new JLabel("Permintaan Darah");
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         title.setForeground(TEXT);
         JLabel subtitle = new JLabel("Lengkapi data permintaan untuk pasien pada kunjungan terpilih.");
         subtitle.setFont(subtitle.getFont().deriveFont(12f));
         subtitle.setForeground(MUTED_TEXT);
-        heading.add(eyebrow);
+        heading.add(careTypeLabel);
         heading.add(title);
         heading.add(subtitle);
         header.add(heading, BorderLayout.CENTER);
@@ -189,8 +189,20 @@ public class UTDFormPermintaanDarah extends JDialog {
         addField(fields, "Jenis Pembayaran", payerField, 0, 2, 1);
         sepContainer = addField(fields, "SEP BPJS", sepField, 1, 2, 1);
         sepContainer.setVisible(false);
-        addField(fields, "Hasil Lab Darah Terverifikasi", verifiedLabField, 0, 3, 2);
-        verifiedLabField.setMaximumRowCount(8);
+        verifiedLabSummaryField.setText("Belum memilih hasil lab terverifikasi.");
+        verifiedLabSummaryField.setToolTipText(
+                "Klik ikon lampiran untuk memilih hasil golongan darah dan rhesus.");
+        chooseVerifiedLabButton.setIcon(new javax.swing.ImageIcon(
+                getClass().getResource("/picture/attachment.png")));
+        chooseVerifiedLabButton.setToolTipText("Pilih hasil lab yang relevan");
+        chooseVerifiedLabButton.getAccessibleContext()
+                .setAccessibleName("Pilih hasil lab yang relevan");
+        chooseVerifiedLabButton.setPreferredSize(new Dimension(48, 40));
+        JPanel verifiedLabPicker = new JPanel(new BorderLayout(8, 0));
+        verifiedLabPicker.setOpaque(false);
+        verifiedLabPicker.add(verifiedLabSummaryField, BorderLayout.CENTER);
+        verifiedLabPicker.add(chooseVerifiedLabButton, BorderLayout.EAST);
+        addField(fields, "Hasil Lab Darah Terverifikasi", verifiedLabPicker, 0, 3, 2);
         return createSectionCard("Data Pasien",
                 "Data diambil dari kunjungan yang dipilih.", fields);
     }
@@ -277,9 +289,19 @@ public class UTDFormPermintaanDarah extends JDialog {
                 + "where bs.no_rawat=r.no_rawat "
                 + "and bs.jnspelayanan=case when r.status_lanjut='Ranap' then '1' else '2' end "
                 + "and bs.no_sep<>'' "
-                + "order by bs.tglsep desc limit 1),'') as no_sep "
+                + "order by bs.tglsep desc limit 1),'') as no_sep,"
+                + "ifnull(poli.nm_poli,'') as nm_poli,"
+                + "ifnull((select concat(ifnull(bg.nm_bangsal,''),' - Kelas ',"
+                + "ifnull(km.kelas,'')) from kamar_inap ki "
+                + "join kamar km on km.kd_kamar=ki.kd_kamar "
+                + "join bangsal bg on bg.kd_bangsal=km.kd_bangsal "
+                + "where ki.no_rawat=r.no_rawat and ki.stts_pulang<>'Pindah Kamar' "
+                + "order by (ki.stts_pulang='-') desc,ki.tgl_masuk desc,ki.jam_masuk desc "
+                + "limit 1),'') as lokasi_ranap,"
+                + "r.status_lanjut "
                 + "from reg_periksa r join pasien p on p.no_rkm_medis=r.no_rkm_medis "
                 + "left join penjab pj on pj.kd_pj=r.kd_pj "
+                + "left join poliklinik poli on poli.kd_poli=r.kd_poli "
                 + "where r.no_rawat=? and r.status_lanjut in ('Ranap','Ralan')";
         try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
             statement.setString(1, noRawat);
@@ -291,6 +313,14 @@ public class UTDFormPermintaanDarah extends JDialog {
                             "Pasien Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
                     return false;
                 }
+                boolean inpatient = "Ranap".equals(result.getString("status_lanjut"));
+                String careType = inpatient ? "RAWAT INAP" : "RAWAT JALAN";
+                String careSource = result.getString(inpatient ? "lokasi_ranap" : "nm_poli");
+                if (careSource == null || careSource.trim().isEmpty()) {
+                    careSource = inpatient ? "Ruang perawatan belum tercatat"
+                            : "Poliklinik belum tercatat";
+                }
+                careTypeLabel.setText("UTDRS  /  " + careType + "  -  " + careSource);
                 noRmField.setText(result.getString(1));
                 patientNameField.setText(result.getString(2));
                 patientBloodGroup = result.getString(3);
@@ -311,7 +341,6 @@ public class UTDFormPermintaanDarah extends JDialog {
     }
 
     private void loadVerifiedLabResults() {
-        Map<String, HasilLabDarahBuilder> groupedResults = new LinkedHashMap<>();
         if (patientLoaded) {
             String sql = "select pl.noorder,date_format(pl.tgl_hasil,'%d-%m-%Y') as tanggal_hasil,"
                     + "time_format(pl.jam_hasil,'%H:%i') as jam_hasil,"
@@ -327,12 +356,6 @@ public class UTDFormPermintaanDarah extends JDialog {
                     + "where pl.no_rawat=? and pl.tgl_hasil is not null "
                     + "and pl.tgl_hasil<>'0000-00-00' and pl.jam_hasil is not null "
                     + "and pl.jam_hasil<>'00:00:00' and trim(ifnull(d.nilai,''))<>'' "
-                    + "and (lower(t.Pemeriksaan) like '%golongan%' "
-                    + "or lower(t.Pemeriksaan) like '%gol. darah%' "
-                    + "or lower(t.Pemeriksaan) like '%gol darah%' "
-                    + "or lower(t.Pemeriksaan) like '%abo%' "
-                    + "or lower(t.Pemeriksaan) like '%rhesus%' "
-                    + "or lower(t.Pemeriksaan) like '%resus%') "
                     + "order by pl.tgl_hasil desc,pl.jam_hasil desc,pl.noorder desc,t.urut";
             try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
                 statement.setString(1, noRawat);
@@ -340,41 +363,14 @@ public class UTDFormPermintaanDarah extends JDialog {
                     while (result.next()) {
                         String examination = result.getString("pemeriksaan");
                         String value = result.getString("nilai");
-                        String name = examination == null
-                                ? "" : examination.toLowerCase(Locale.ROOT);
-                        boolean groupTest = name.contains("golongan")
-                                || (name.contains("gol") && name.contains("dar"))
-                                || name.contains("abo") || name.contains("blood group");
-                        boolean rhesusTest = name.contains("rhesus") || name.contains("resus")
-                                || name.matches(".*(?<![a-z])rh(?![a-z]).*");
-                        if (!groupTest && !rhesusTest) {
-                            continue;
-                        }
-
-                        String noOrder = result.getString("noorder");
-                        String date = result.getString("tanggal_hasil");
-                        String time = result.getString("jam_hasil");
-                        String key = noOrder + "|" + date + "|" + time;
-                        HasilLabDarahBuilder builder = groupedResults.get(key);
-                        if (builder == null) {
-                            builder = new HasilLabDarahBuilder(noOrder, date, time);
-                            groupedResults.put(key, builder);
-                        }
-
-                        String bloodGroup = parseBloodGroup(value);
-                        String rhesus = parseRhesus(value);
-                        if (groupTest && bloodGroup != null) {
-                            builder.bloodGroup = bloodGroup;
-                        }
-                        if (rhesusTest && rhesus != null) {
-                            builder.rhesus = rhesus;
-                        }
-                        if (groupTest && rhesus != null) {
-                            builder.rhesus = rhesus;
-                        }
-                        if (rhesusTest && bloodGroup != null) {
-                            builder.bloodGroup = bloodGroup;
-                        }
+                        verifiedLabResults.add(new LabResultOption(
+                                result.getString("noorder"),
+                                result.getString("tanggal_hasil"),
+                                result.getString("jam_hasil"),
+                                examination == null ? "" : examination,
+                                value,
+                                parseBloodGroup(value),
+                                parseRhesus(value)));
                     }
                 }
             } catch (SQLException failure) {
@@ -382,24 +378,93 @@ public class UTDFormPermintaanDarah extends JDialog {
             }
         }
 
-        updatingChoices = true;
-        try {
-            verifiedLabField.removeAllItems();
-            verifiedLabField.addItem(HasilLabDarah.PLACEHOLDER);
-            for (HasilLabDarahBuilder result : groupedResults.values()) {
-                if (result.bloodGroup != null && result.rhesus != null) {
-                    verifiedLabField.addItem(new HasilLabDarah(
-                            result.noOrder, result.date, result.time,
-                            result.bloodGroup, result.rhesus));
-                }
-            }
-        } finally {
-            updatingChoices = false;
+        if (!verifiedLabResults.isEmpty()) {
+            verifiedLabSummaryField.setText(verifiedLabResults.size()
+                    + " hasil lab tersedia - klik ikon lampiran untuk memilih.");
+        } else if (patientLoaded) {
+            verifiedLabSummaryField.setText("Hasil lab untuk nomor rawat ini belum ditemukan.");
         }
     }
 
+    private void chooseVerifiedLabResult() {
+        if (!patientLoaded) {
+            JOptionPane.showMessageDialog(this,
+                    "Data pasien belum berhasil dimuat.",
+                    "Hasil Lab Tidak Tersedia", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (verifiedLabResults.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Hasil lab untuk nomor rawat ini belum ditemukan.",
+                    "Hasil Lab Tidak Tersedia", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        LabResultPickerModel pickerModel = new LabResultPickerModel(verifiedLabResults);
+        if (selectedVerifiedLabResult != null) {
+            pickerModel.selectBloodGroup(selectedVerifiedLabResult.bloodGroupSource);
+            pickerModel.selectRhesus(selectedVerifiedLabResult.rhesusSource);
+        }
+        JTable resultTable = new JTable(pickerModel);
+        resultTable.setFillsViewportHeight(true);
+        resultTable.setRowHeight(24);
+        resultTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        resultTable.getColumnModel().getColumn(0).setPreferredWidth(92);
+        resultTable.getColumnModel().getColumn(1).setPreferredWidth(82);
+        resultTable.getColumnModel().getColumn(2).setPreferredWidth(98);
+        resultTable.getColumnModel().getColumn(3).setPreferredWidth(65);
+        resultTable.getColumnModel().getColumn(4).setPreferredWidth(125);
+        resultTable.getColumnModel().getColumn(5).setPreferredWidth(220);
+        resultTable.getColumnModel().getColumn(6).setPreferredWidth(180);
+        JScrollPane resultScrollPane = new JScrollPane(resultTable);
+        resultScrollPane.setPreferredSize(new Dimension(900, 380));
+
+        JCheckBox useVerifiedResult = new JCheckBox(
+                "Gunakan hasil lab terverifikasi", true);
+        resultTable.setEnabled(useVerifiedResult.isSelected());
+        useVerifiedResult.addActionListener(event -> {
+            resultTable.setEnabled(useVerifiedResult.isSelected());
+        });
+
+        JPanel picker = new JPanel(new BorderLayout(0, 8));
+        JPanel pickerHeader = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
+        pickerHeader.add(useVerifiedResult);
+        pickerHeader.add(new JLabel(
+                "Semua hasil lab ditampilkan. Tandai satu hasil untuk ABO dan satu untuk Rhesus."));
+        picker.add(pickerHeader, BorderLayout.NORTH);
+        picker.add(resultScrollPane, BorderLayout.CENTER);
+        int choice = JOptionPane.showConfirmDialog(this, picker,
+                "Pilih Hasil Lab Terverifikasi",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+        if (!useVerifiedResult.isSelected()) {
+            selectedVerifiedLabResult = null;
+            verifiedLabSummaryField.setText("Belum memilih hasil lab terverifikasi.");
+            verifiedLabSummaryField.setToolTipText(
+                    "Klik ikon lampiran untuk memilih hasil golongan darah dan rhesus.");
+            applyVerifiedLabResult();
+            return;
+        }
+
+        LabResultOption bloodGroup = pickerModel.getSelectedBloodGroup();
+        LabResultOption rhesus = pickerModel.getSelectedRhesus();
+        if (bloodGroup == null || rhesus == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Tandai satu hasil untuk golongan darah/ABO dan satu hasil untuk Rhesus.",
+                    "Hasil Lab Belum Lengkap", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        selectedVerifiedLabResult = new HasilLabDarah(bloodGroup, rhesus);
+        verifiedLabSummaryField.setText("Golongan " + bloodGroup.parsedBloodGroup
+                + " / Rhesus " + rhesus.parsedRhesus + " - hasil lab dipilih");
+        verifiedLabSummaryField.setToolTipText(selectedVerifiedLabResult.sourceSummary);
+        applyVerifiedLabResult();
+    }
+
     private void applyVerifiedLabResult() {
-        HasilLabDarah result = (HasilLabDarah) verifiedLabField.getSelectedItem();
+        HasilLabDarah result = selectedVerifiedLabResult;
         boolean hasVerifiedResult = result != null && result.hasBloodType();
         bloodGroupField.setEnabled(!hasVerifiedResult);
         rhesusField.setEnabled(!hasVerifiedResult);
@@ -625,7 +690,7 @@ public class UTDFormPermintaanDarah extends JDialog {
                     "Data Pasien Tidak Tersedia", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        HasilLabDarah verifiedResult = (HasilLabDarah) verifiedLabField.getSelectedItem();
+        HasilLabDarah verifiedResult = selectedVerifiedLabResult;
         if (verifiedResult != null && verifiedResult.hasBloodType()
                 && (componentField.getSelectedItem() == null
                 || !verifiedResult.bloodGroup.equals(selectedValue(bloodGroupField))
@@ -769,50 +834,152 @@ public class UTDFormPermintaanDarah extends JDialog {
                 + failure.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
     }
 
-    private static final class HasilLabDarahBuilder {
+    private static final class LabResultOption {
         private final String noOrder;
         private final String date;
         private final String time;
-        private String bloodGroup;
-        private String rhesus;
+        private final String examination;
+        private final String value;
+        private final String parsedBloodGroup;
+        private final String parsedRhesus;
 
-        private HasilLabDarahBuilder(String noOrder, String date, String time) {
+        private LabResultOption(String noOrder, String date, String time,
+                String examination, String value, String parsedBloodGroup,
+                String parsedRhesus) {
             this.noOrder = noOrder;
             this.date = date;
             this.time = time;
-        }
-    }
-
-    private static final class HasilLabDarah {
-        private static final HasilLabDarah PLACEHOLDER
-                = new HasilLabDarah("", "", "", null, null);
-
-        private final String noOrder;
-        private final String date;
-        private final String time;
-        private final String bloodGroup;
-        private final String rhesus;
-
-        private HasilLabDarah(String noOrder, String date, String time,
-                String bloodGroup, String rhesus) {
-            this.noOrder = noOrder;
-            this.date = date;
-            this.time = time;
-            this.bloodGroup = bloodGroup;
-            this.rhesus = rhesus;
-        }
-
-        private boolean hasBloodType() {
-            return bloodGroup != null && rhesus != null;
+            this.examination = examination;
+            this.value = value;
+            this.parsedBloodGroup = parsedBloodGroup;
+            this.parsedRhesus = parsedRhesus;
         }
 
         @Override
         public String toString() {
-            if (!hasBloodType()) {
-                return "Pilih hasil lab terverifikasi (bila tersedia)";
-            }
             return noOrder + " | " + date + " " + time + " | "
-                    + bloodGroup + " " + rhesus;
+                    + examination + ": " + value;
+        }
+    }
+
+    private static final class LabResultPickerModel extends AbstractTableModel {
+        private final String[] columns = {
+            "Pilih ABO", "Pilih Rhesus", "Tanggal", "Jam",
+            "No. Order", "Pemeriksaan", "Hasil"
+        };
+        private final List<LabResultOption> results;
+        private int selectedBloodGroup = -1;
+        private int selectedRhesus = -1;
+
+        private LabResultPickerModel(List<LabResultOption> results) {
+            this.results = results;
+        }
+
+        @Override
+        public int getRowCount() {
+            return results.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return columns.length;
+        }
+
+        @Override
+        public String getColumnName(int column) {
+            return columns[column];
+        }
+
+        @Override
+        public Class<?> getColumnClass(int column) {
+            return column < 2 ? Boolean.class : String.class;
+        }
+
+        @Override
+        public Object getValueAt(int row, int column) {
+            LabResultOption result = results.get(row);
+            switch (column) {
+                case 0:
+                    return selectedBloodGroup == row;
+                case 1:
+                    return selectedRhesus == row;
+                case 2:
+                    return result.date;
+                case 3:
+                    return result.time;
+                case 4:
+                    return result.noOrder;
+                case 5:
+                    return result.examination;
+                case 6:
+                    return result.value;
+                default:
+                    throw new IndexOutOfBoundsException("Kolom hasil lab tidak dikenal.");
+            }
+        }
+
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            if (column == 0) {
+                return results.get(row).parsedBloodGroup != null;
+            }
+            if (column == 1) {
+                return results.get(row).parsedRhesus != null;
+            }
+            return false;
+        }
+
+        @Override
+        public void setValueAt(Object value, int row, int column) {
+            boolean selected = Boolean.TRUE.equals(value);
+            if (column == 0) {
+                selectedBloodGroup = selected ? row
+                        : selectedBloodGroup == row ? -1 : selectedBloodGroup;
+            } else if (column == 1) {
+                selectedRhesus = selected ? row
+                        : selectedRhesus == row ? -1 : selectedRhesus;
+            } else {
+                return;
+            }
+            fireTableRowsUpdated(0, getRowCount() - 1);
+        }
+
+        private void selectBloodGroup(LabResultOption result) {
+            selectedBloodGroup = results.indexOf(result);
+        }
+
+        private void selectRhesus(LabResultOption result) {
+            selectedRhesus = results.indexOf(result);
+        }
+
+        private LabResultOption getSelectedBloodGroup() {
+            return selectedBloodGroup < 0 ? null : results.get(selectedBloodGroup);
+        }
+
+        private LabResultOption getSelectedRhesus() {
+            return selectedRhesus < 0 ? null : results.get(selectedRhesus);
+        }
+    }
+
+    private static final class HasilLabDarah {
+        private final LabResultOption bloodGroupSource;
+        private final LabResultOption rhesusSource;
+        private final String bloodGroup;
+        private final String rhesus;
+        private final String sourceSummary;
+
+        private HasilLabDarah(LabResultOption bloodGroupSource,
+                LabResultOption rhesusSource) {
+            this.bloodGroupSource = bloodGroupSource;
+            this.rhesusSource = rhesusSource;
+            bloodGroup = bloodGroupSource.parsedBloodGroup;
+            rhesus = rhesusSource.parsedRhesus;
+            sourceSummary = "Golongan darah: " + bloodGroupSource
+                    + "\nRhesus: " + rhesusSource;
+        }
+
+        private boolean hasBloodType() {
+            return bloodGroup != null && rhesus != null;
         }
     }
 

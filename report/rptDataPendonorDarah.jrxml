@@ -161,6 +161,9 @@ order by utd_pendonor.no_pendonor desc]]>
 		<band height="18" splitType="Stretch">
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="672" y="0" width="22" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="be2fcf2a-4b8e-4285-b647-33a0ae2681fb"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -169,6 +172,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="694" y="0" width="26" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="581d380f-82dc-4cde-bb00-b4c57b9900b6"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -177,6 +183,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="720" y="0" width="82" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="ba290a36-7eca-4c7f-a5f6-2a2123afb759"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -187,6 +196,9 @@ order by utd_pendonor.no_pendonor desc]]>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="361" y="0" width="45" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="1a7510d6-5196-400e-8195-5393cdfb90b6">
 					<property name="com.jaspersoft.studio.unit.width" value="px"/>
 				</reportElement>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -195,6 +207,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="406" y="0" width="266" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="97a302b6-4d7f-4d0e-8820-3ae8106b5cf3"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -203,6 +218,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="52" y="0" width="142" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="cc1aaf58-e61d-4e89-a709-3e5e82d4569f"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -211,6 +229,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="194" y="0" width="80" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="788b0736-4e8c-41de-a2ab-2043f98b0ec3"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -221,6 +242,9 @@ order by utd_pendonor.no_pendonor desc]]>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="274" y="0" width="17" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="33cee9a7-4837-4f02-8c55-2ef861a58a00">
 					<property name="com.jaspersoft.studio.unit.width" value="px"/>
 				</reportElement>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -229,6 +253,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="291" y="0" width="70" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="d6c9d621-a19c-4d58-aabf-03c7cc8aa04b"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -237,6 +264,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="0" y="0" width="52" height="18" forecolor="#000000" backcolor="#F0F0DC" uuid="b8e8963a-5ff1-441b-9a4d-5820a04eeaa2"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -261,6 +291,9 @@ order by utd_pendonor.no_pendonor desc]]>
 		<band height="12" splitType="Stretch">
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="51" height="10" uuid="c8f6a509-7472-44a3-917d-7614133afb6a"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -269,6 +302,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="52" y="0" width="141" height="10" uuid="c52c6a54-e916-4e73-a93d-34164ea091fc"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -277,6 +313,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="194" y="0" width="79" height="10" uuid="a8095d98-14da-47b3-8a57-7a8c9bc8af4b"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -287,6 +326,9 @@ order by utd_pendonor.no_pendonor desc]]>
 				<reportElement stretchType="RelativeToBandHeight" x="274" y="0" width="17" height="10" uuid="31a4d166-02a4-403b-90e5-03f85e6e2c91">
 					<property name="com.jaspersoft.studio.unit.width" value="px"/>
 				</reportElement>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -295,6 +337,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="291" y="0" width="70" height="10" uuid="5c09d150-e2ba-49df-92e0-df2db1f4c336"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -305,6 +350,9 @@ order by utd_pendonor.no_pendonor desc]]>
 				<reportElement stretchType="RelativeToBandHeight" x="361" y="0" width="45" height="10" uuid="e51e7929-7b9a-4888-a528-030383e6d726">
 					<property name="com.jaspersoft.studio.unit.width" value="px"/>
 				</reportElement>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -313,6 +361,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="406" y="0" width="266" height="10" uuid="bd890138-f714-47ab-9ffd-caec13a58e3f"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -321,6 +372,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="672" y="0" width="22" height="10" uuid="268a122a-3b02-453a-b29d-78c26935676a"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -329,6 +383,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="694" y="0" width="26" height="10" uuid="a12951f8-ee44-4897-b7d6-dd2d17bf86c0"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -337,6 +394,9 @@ order by utd_pendonor.no_pendonor desc]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="720" y="0" width="82" height="10" uuid="f3dec5f9-7352-4d9a-8a6c-2906bea142fc"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>

@@ -191,9 +191,13 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "(select date_format(max(h.waktu),'%d-%m-%Y %H:%i:%s') "
                 + "from utd_permintaan_darah_riwayat h where h.id_permintaan=p.id_permintaan "
                 + "and h.status_baru='Diverifikasi'),"
+                + "coalesce((select date_format(max(h.waktu),'%d-%m-%Y %H:%i:%s') "
+                + "from utd_permintaan_darah_riwayat h where h.id_permintaan=p.id_permintaan "
+                + "and h.catatan like 'Penyerahan %'),"
                 + "(select date_format(max(h.waktu),'%d-%m-%Y %H:%i:%s') "
                 + "from utd_permintaan_darah_riwayat h where h.id_permintaan=p.id_permintaan "
-                + "and h.status_baru='Diserahkan'),"
+                + "and h.status_baru='Diserahkan' "
+                + "and ifnull(h.catatan,'') not like 'Sisa booking dikembalikan:%')),"
                 + "ifnull(ps.jk,''),ifnull(timestampdiff(year,ps.tgl_lahir,date(p.tgl_permintaan)),''),"
                 + "ifnull(p.indikasi,''),"
                 + "ifnull((select group_concat(concat(kantong.no_kantong,' [reservasi: ',"
@@ -249,7 +253,9 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "from utd_permintaan_darah_riwayat h "
                 + "left join petugas petugas_penyerahan on petugas_penyerahan.nip=h.nip_utd "
                 + "left join dokter dokter_penyerahan on dokter_penyerahan.kd_dokter=h.nip_utd "
-                + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diserahkan' "
+                + "where h.id_permintaan=p.id_permintaan and (h.catatan like 'Penyerahan %' "
+                + "or (h.status_baru='Diserahkan' "
+                + "and ifnull(h.catatan,'') not like 'Sisa booking dikembalikan:%')) "
                 + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat') "
                 + "from utd_permintaan_darah p "
                 + "left join reg_periksa r on r.no_rawat=p.no_rawat "
@@ -299,7 +305,7 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
             return;
         }
         int row = table.convertRowIndexToModel(viewRow);
-        detailArea.setText("DETAIL PASIEN\n"
+        String detail = "DETAIL PASIEN\n"
                 + "Nama: " + value(row, 4) + " | No. RM: " + value(row, 3)
                 + " | Jenis kelamin: " + value(row, 13) + " | Umur saat permintaan: "
                 + value(row, 14) + " tahun\n"
@@ -319,8 +325,49 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "Petugas/dokter penyerahan: " + value(row, 21) + "\n"
                 + "Alasan pembatalan: "
                 + ("Dibatalkan".equals(value(row, 10)) ? value(row, 18) : "-") + "\n"
-                + "Petugas/dokter pengirim: " + value(row, 19));
+                + "Petugas/dokter pengirim: " + value(row, 19);
+        try {
+            long requestId = Long.parseLong(value(row, 0));
+            detail += "\n\nRIWAYAT PROSES\n" + loadProcessHistory(requestId);
+        } catch (NumberFormatException failure) {
+            detail += "\n\nRIWAYAT PROSES\nID permintaan tidak valid.";
+        } catch (SQLException failure) {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal memuat riwayat proses:\n" + failure.getMessage(),
+                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            detail += "\n\nRIWAYAT PROSES\nGagal dimuat.";
+        }
+        detailArea.setText(detail);
         detailArea.setCaretPosition(0);
+    }
+
+    private String loadProcessHistory(long requestId) throws SQLException {
+        StringBuilder history = new StringBuilder();
+        String sql = "select date_format(h.waktu,'%d-%m-%Y %H:%i:%s'),"
+                + "ifnull(h.status_sebelumnya,'-'),h.status_baru,"
+                + "coalesce(nullif(petugas.nama,''),nullif(dokter.nm_dokter,''),h.nip_utd,'-'),"
+                + "ifnull(nullif(trim(h.catatan),''),'-') "
+                + "from utd_permintaan_darah_riwayat h "
+                + "left join petugas on petugas.nip=h.nip_utd "
+                + "left join dokter on dokter.kd_dokter=h.nip_utd "
+                + "where h.id_permintaan=? order by h.waktu,h.id_riwayat";
+        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
+            statement.setLong(1, requestId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    if (history.length() > 0) {
+                        history.append('\n');
+                    }
+                    history.append(result.getString(1)).append(" | ")
+                            .append(result.getString(2)).append(" -> ")
+                            .append(result.getString(3)).append(" | ")
+                            .append(result.getString(4)).append("\n  Catatan: ")
+                            .append(result.getString(5));
+                }
+            }
+        }
+        return history.length() == 0
+                ? "Belum ada riwayat proses." : history.toString();
     }
 
     private String value(int row, int column) {
@@ -357,31 +404,30 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
     }
 
     private String buildReportQuery(long requestId) {
-        return "select concat("
-                + "'Nomor Permintaan: ',p.id_permintaan,char(10),"
-                + "'Waktu Permintaan: ',date_format(p.tgl_permintaan,'%d-%m-%Y %H:%i:%s'),"
-                + "char(10),char(10),'DETAIL PASIEN',char(10),"
-                + "'Nama: ',ifnull(ps.nm_pasien,''),char(10),"
-                + "'No. RM: ',ifnull(r.no_rkm_medis,''),' | No. Rawat: ',p.no_rawat,char(10),"
-                + "'Jenis Rawat: ',case when r.status_lanjut='Ranap' then 'Rawat Inap' "
-                + "when r.status_lanjut='Ralan' then 'Rawat Jalan' else 'Tidak diketahui' end,"
-                + "' | Jenis Kelamin: ',ifnull(ps.jk,''),' | Umur: ',"
-                + "ifnull(timestampdiff(year,ps.tgl_lahir,date(p.tgl_permintaan)),''),"
-                + "char(10),char(10),'DETAIL PERMINTAAN DARAH',char(10),"
-                + "'Komponen: ',ifnull(k.nama,p.kode_komponen),' | Golongan: ',"
-                + "p.golongan_darah,' | Rhesus: ',p.resus,' | Jumlah: ',p.jumlah,"
-                + "' kantong',char(10),'Indikasi: ',ifnull(p.indikasi,'-'),char(10),"
-                + "'Pengirim: ',coalesce(nullif(pengirim_petugas.nama,''),"
-                + "nullif(pengirim_dokter.nm_dokter,''),p.nip_perawat,'-'),"
-                + "char(10),char(10),'DETAIL KANTONG',char(10),"
-                + "ifnull((select group_concat(concat(kantong.no_kantong,' [reservasi: ',"
-                + "kantong.status,', stok: ',ifnull(stok.status,'-'),', kedaluwarsa: ',"
-                + "ifnull(date_format(stok.tanggal_kadaluarsa,'%d-%m-%Y'),'-'),']') "
+        return "select cast(p.id_permintaan as char) as nomor_permintaan,"
+                + "date_format(p.tgl_permintaan,'%d-%m-%Y %H:%i:%s') as waktu_permintaan,"
+                + "ifnull(ps.nm_pasien,'-') as nama_pasien,"
+                + "ifnull(r.no_rkm_medis,'-') as no_rm,p.no_rawat,"
+                + "case when r.status_lanjut='Ranap' then 'Rawat Inap' "
+                + "when r.status_lanjut='Ralan' then 'Rawat Jalan' else 'Tidak diketahui' end "
+                + "as jenis_rawat,ifnull(ps.jk,'-') as jenis_kelamin,"
+                + "cast(ifnull(timestampdiff(year,ps.tgl_lahir,date(p.tgl_permintaan)),0) "
+                + "as char) as umur,ifnull(k.nama,p.kode_komponen) as komponen,"
+                + "ifnull(p.golongan_darah,'-') as golongan_darah,"
+                + "ifnull(p.resus,'-') as rhesus,cast(p.jumlah as char) as jumlah,"
+                + "ifnull(nullif(trim(p.indikasi),''),'-') as indikasi,"
+                + "coalesce(nullif(pengirim_petugas.nama,''),"
+                + "nullif(pengirim_dokter.nm_dokter,''),nullif(p.nip_perawat,''),'-') as pengirim,"
+                + "ifnull((select group_concat(concat(kantong.no_kantong,"
+                + "' | Reservasi: ',ifnull(kantong.status,'-'),"
+                + "' | Stok: ',ifnull(stok.status,'-'),"
+                + "' | Kedaluwarsa: ',"
+                + "ifnull(date_format(stok.tanggal_kadaluarsa,'%d-%m-%Y'),'-')) "
                 + "order by kantong.no_kantong separator '; ') "
                 + "from utd_permintaan_darah_kantong kantong "
                 + "left join utd_stok_darah stok on stok.no_kantong=kantong.no_kantong "
-                + "where kantong.id_permintaan=p.id_permintaan),'Belum ada kantong'),"
-                + "char(10),char(10),'HASIL LAB PENUNJANG (GOLONGAN DARAH/RHESUS)',char(10),"
+                + "where kantong.id_permintaan=p.id_permintaan),"
+                + "'Belum ada kantong') as detail_kantong,"
                 + "ifnull((select group_concat(concat(ifnull(lab.noorder,''),' - ',"
                 + "date_format(lab.tgl_hasil,'%d-%m-%Y'),' ',"
                 + "time_format(lab.jam_hasil,'%H:%i'),' ',trim(template.Pemeriksaan),': ',"
@@ -408,35 +454,54 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "or lower(template.Pemeriksaan) like '%abo%' "
                 + "or lower(template.Pemeriksaan) like '%rhesus%' "
                 + "or lower(template.Pemeriksaan) like '%resus%')),"
-                + "'Belum ada hasil lab golongan darah/Rhesus terverifikasi'),"
-                + "char(10),char(10),'WAKTU DAN PETUGAS',char(10),"
-                + "'Verifikasi: ',ifnull((select date_format(max(h.waktu),"
-                + "'%d-%m-%Y %H:%i:%s') from utd_permintaan_darah_riwayat h "
-                + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diverifikasi'),"
-                + "'Belum tercatat'),' | oleh: ',ifnull((select coalesce("
-                + "nullif(petugas_verifikasi.nama,''),nullif(dokter_verifikasi.nm_dokter,''),"
-                + "h.nip_utd,'-') from utd_permintaan_darah_riwayat h "
+                + "'Belum ada hasil lab golongan darah/Rhesus terverifikasi') as hasil_lab,"
+                + "ifnull((select date_format(h.waktu,'%d-%m-%Y %H:%i:%s') "
+                + "from utd_permintaan_darah_riwayat h "
+                + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diverifikasi' "
+                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat') "
+                + "as waktu_verifikasi,"
+                + "ifnull((select coalesce(nullif(petugas_verifikasi.nama,''),"
+                + "nullif(dokter_verifikasi.nm_dokter,''),h.nip_utd,'-') "
+                + "from utd_permintaan_darah_riwayat h "
                 + "left join petugas petugas_verifikasi on petugas_verifikasi.nip=h.nip_utd "
                 + "left join dokter dokter_verifikasi on dokter_verifikasi.kd_dokter=h.nip_utd "
                 + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diverifikasi' "
-                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat'),char(10),"
-                + "'Penyerahan: ',ifnull((select date_format(max(h.waktu),"
-                + "'%d-%m-%Y %H:%i:%s') from utd_permintaan_darah_riwayat h "
-                + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diserahkan'),"
-                + "'Belum tercatat'),' | oleh: ',ifnull((select coalesce("
-                + "nullif(petugas_penyerahan.nama,''),nullif(dokter_penyerahan.nm_dokter,''),"
-                + "h.nip_utd,'-') from utd_permintaan_darah_riwayat h "
+                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat') "
+                + "as petugas_verifikasi,"
+                + "coalesce((select date_format(h.waktu,'%d-%m-%Y %H:%i:%s') "
+                + "from utd_permintaan_darah_riwayat h "
+                + "where h.id_permintaan=p.id_permintaan and (h.catatan like 'Penyerahan %' "
+                + "or (h.status_baru='Diserahkan' "
+                + "and ifnull(h.catatan,'') not like 'Sisa booking dikembalikan:%')) "
+                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat') "
+                + "as waktu_penyerahan,"
+                + "ifnull((select coalesce(nullif(petugas_penyerahan.nama,''),"
+                + "nullif(dokter_penyerahan.nm_dokter,''),h.nip_utd,'-') "
+                + "from utd_permintaan_darah_riwayat h "
                 + "left join petugas petugas_penyerahan on petugas_penyerahan.nip=h.nip_utd "
                 + "left join dokter dokter_penyerahan on dokter_penyerahan.kd_dokter=h.nip_utd "
-                + "where h.id_permintaan=p.id_permintaan and h.status_baru='Diserahkan' "
-                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat'),char(10),"
-                + "'Status saat ini: ',p.status,char(10),"
-                + "'Alasan pembatalan: ',case when p.status='Dibatalkan' then coalesce("
+                + "where h.id_permintaan=p.id_permintaan and (h.catatan like 'Penyerahan %' "
+                + "or (h.status_baru='Diserahkan' "
+                + "and ifnull(h.catatan,'') not like 'Sisa booking dikembalikan:%')) "
+                + "order by h.waktu desc,h.id_riwayat desc limit 1),'Belum tercatat') "
+                + "as petugas_penyerahan,p.status as status_saat_ini,"
+                + "case when p.status='Dibatalkan' then coalesce("
                 + "(select nullif(h.catatan,'') from utd_permintaan_darah_riwayat h "
                 + "where h.id_permintaan=p.id_permintaan and h.status_baru='Dibatalkan' "
                 + "order by h.waktu desc,h.id_riwayat desc limit 1),p.catatan_utd,'-') "
-                + "else '-' end"
-                + ") as detail_laporan "
+                + "else '-' end as alasan_pembatalan,"
+                + "ifnull((select trim(group_concat(concat(char(10),"
+                + "date_format(h.waktu,'%d-%m-%Y %H:%i:%s'),' | ',"
+                + "ifnull(nullif(h.status_sebelumnya,''),'-'),' -> ',h.status_baru,"
+                + "char(10),'Petugas: ',coalesce(nullif(petugas_riwayat.nama,''),"
+                + "nullif(dokter_riwayat.nm_dokter,''),h.nip_utd,'-'),"
+                + "char(10),'Catatan: ',ifnull(nullif(trim(h.catatan),''),'-'),"
+                + "char(10),char(10)) order by h.waktu,h.id_riwayat separator '')) "
+                + "from utd_permintaan_darah_riwayat h "
+                + "left join petugas petugas_riwayat on petugas_riwayat.nip=h.nip_utd "
+                + "left join dokter dokter_riwayat on dokter_riwayat.kd_dokter=h.nip_utd "
+                + "where h.id_permintaan=p.id_permintaan),'Belum ada riwayat proses') "
+                + "as riwayat_proses "
                 + "from utd_permintaan_darah p "
                 + "left join reg_periksa r on r.no_rawat=p.no_rawat "
                 + "left join pasien ps on ps.no_rkm_medis=r.no_rkm_medis "

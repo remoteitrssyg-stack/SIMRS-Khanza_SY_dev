@@ -186,6 +186,9 @@
 		<band height="18">
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="690" y="0" width="20" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -193,6 +196,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="741" y="0" width="62" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -200,6 +206,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="710" y="0" width="31" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -207,6 +216,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="655" y="0" width="35" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -214,6 +226,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="0" y="0" width="65" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -221,6 +236,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="280" y="0" width="26" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -228,6 +246,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="306" y="0" width="16" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -235,6 +256,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="65" y="0" width="160" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -242,6 +266,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="630" y="0" width="25" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -249,6 +276,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="225" y="0" width="55" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -256,6 +286,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="322" y="0" width="24" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -263,6 +296,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="346" y="0" width="263" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -270,6 +306,9 @@
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="609" y="0" width="21" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -293,6 +332,9 @@
 		<band height="12">
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="64" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -300,6 +342,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="65" y="0" width="160" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -307,6 +352,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="225" y="0" width="55" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -314,6 +362,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="280" y="0" width="26" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -321,6 +372,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="306" y="0" width="16" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -328,6 +382,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="322" y="0" width="24" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -335,6 +392,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="346" y="0" width="263" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -342,6 +402,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="609" y="0" width="21" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -349,6 +412,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="630" y="0" width="25" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -356,6 +422,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="655" y="0" width="35" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -363,6 +432,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="710" y="0" width="31" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -370,6 +442,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="741" y="0" width="61" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -377,6 +452,9 @@
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="690" y="0" width="20" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>

@@ -130,6 +130,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 		<band height="18">
 			<staticText>
 				<reportElement mode="Opaque" x="0" y="0" width="85" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="4bdaea36-c4e4-469b-bb38-739ec843b802"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -138,6 +141,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="85" y="0" width="55" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="ca23b98c-21cc-4af0-83c0-a70de113f543"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -146,6 +152,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="140" y="0" width="230" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="5ed3a0bf-db93-4c2d-904c-54a14758159b"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -154,6 +163,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="370" y="0" width="80" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="3e59d9bd-5cb3-4b32-b62e-b60cecad2972"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -162,6 +174,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="450" y="0" width="55" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="861630a5-0417-4ece-95f1-8ea84a88db46"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -170,6 +185,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="505" y="0" width="41" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="1f8e4436-de93-415d-86d8-c2d68eebb7c7"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -178,6 +196,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="546" y="0" width="118" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="a5712d6b-e4c7-48ca-a847-595cb5a24232"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -186,6 +207,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</staticText>
 			<staticText>
 				<reportElement mode="Opaque" x="664" y="0" width="138" height="16" forecolor="#000000" backcolor="#F0F0DC" uuid="ee3805c4-672e-4a3e-a5f1-348ee214fc5d"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Tahoma" size="8" isBold="false"/>
 					<paragraph lineSpacing="Single"/>
@@ -210,6 +234,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 		<band height="11">
 			<textField isStretchWithOverflow="true">
 				<reportElement x="2" y="0" width="81" height="10" uuid="c362c4e6-cc4f-4abd-b6d2-358a3f58b715"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -218,6 +245,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true">
 				<reportElement x="85" y="0" width="52" height="10" uuid="f0970a0e-7e87-48ac-931b-44c45db81347"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -226,6 +256,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true">
 				<reportElement x="140" y="0" width="227" height="10" uuid="84ffcf41-3822-4b2b-bd5e-ac66f688486a"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -234,6 +267,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true">
 				<reportElement x="370" y="0" width="77" height="10" uuid="30c94db0-fa6f-4bb1-aa67-c56fe116f7fe"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -242,6 +278,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="dd/MM/yyyy" isBlankWhenNull="true">
 				<reportElement x="450" y="0" width="52" height="10" uuid="fb8e3c19-2f79-48e6-bd45-fe1b263ed934"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -250,6 +289,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="">
 				<reportElement x="505" y="0" width="38" height="10" uuid="131ee8fa-ccce-43b4-af3b-dd23cbeb6564"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -258,6 +300,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true">
 				<reportElement x="546" y="0" width="115" height="10" uuid="df8032a1-8dee-4a64-a121-b132e8287932"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>
@@ -266,6 +311,9 @@ inner join petugas on utd_cekal_darah.petugas_pemusnahan=petugas.nip]]>
 			</textField>
 			<textField isStretchWithOverflow="true">
 				<reportElement x="664" y="0" width="137" height="10" uuid="0850de8f-7368-4fb6-90de-fd184fab9ed7"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement>
 					<font fontName="Tahoma" size="8"/>
 					<paragraph lineSpacing="Single"/>

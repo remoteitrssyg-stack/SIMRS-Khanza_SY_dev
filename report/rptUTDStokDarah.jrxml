@@ -124,6 +124,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 		<band height="18">
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="489" y="0" width="66" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -131,6 +134,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="420" y="0" width="69" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -138,6 +144,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="369" y="0" width="51" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -145,6 +154,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="318" y="0" width="51" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -152,6 +164,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="63" y="0" width="201" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -159,6 +174,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="264" y="0" width="23" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -166,6 +184,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="287" y="0" width="31" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -173,6 +194,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</staticText>
 			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="0" y="0" width="63" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement verticalAlignment="Middle" lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -196,6 +220,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 		<band height="11">
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="62" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -203,6 +230,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="63" y="0" width="200" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -210,6 +240,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="264" y="0" width="22" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -217,6 +250,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="287" y="0" width="31" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -224,6 +260,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="dd/MM/yyyy" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="318" y="0" width="51" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -231,6 +270,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="dd/MM/yyyy" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="369" y="0" width="51" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -238,6 +280,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="420" y="0" width="69" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
@@ -245,6 +290,9 @@ on utd_stok_darah.kode_komponen=utd_komponen_darah.kode]]>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement stretchType="RelativeToBandHeight" x="489" y="0" width="66" height="10"/>
+				<box>
+					<pen lineWidth="0.5"/>
+				</box>
 				<textElement lineSpacing="Single">
 					<font fontName="Tahoma" size="8"/>
 				</textElement>

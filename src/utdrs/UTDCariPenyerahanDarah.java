@@ -917,7 +917,9 @@ private void ppHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                             psdarah.setString(1,tbDokter.getValueAt(tbDokter.getSelectedRow(),0).toString());
                             rs2=psdarah.executeQuery();
                             while(rs2.next()){
-                                Sequel.mengedit("utd_stok_darah","no_kantong=?","status='Ada'",1,new String[]{rs2.getString(1)});
+                                Sequel.mengedit("utd_stok_darah",
+                                        "no_kantong=? and status='Diambil'",
+                                        "status='Ada'",1,new String[]{rs2.getString(1)});
                             }
                         } catch (Exception e) {
                             sukses=false;
@@ -1022,7 +1024,9 @@ private void ppHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                             psdarah.setString(1,tbDokter.getValueAt(tbDokter.getSelectedRow(),0).toString());
                             rs2=psdarah.executeQuery();
                             while(rs2.next()){
-                                Sequel.mengedit("utd_stok_darah","no_kantong=?","status='Diambil'",1,new String[]{rs2.getString(1)});
+                                Sequel.mengedit("utd_stok_darah",
+                                        "no_kantong=? and status in ('Ada','Diambil')",
+                                        "status='Diambil'",1,new String[]{rs2.getString(1)});
                             }
                         } catch (Exception e) {
                             sukses=false;

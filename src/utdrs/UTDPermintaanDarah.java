@@ -4,6 +4,7 @@ import fungsi.akses;
 import fungsi.BackgroundMusic;
 import fungsi.koneksiDB;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -16,23 +17,29 @@ import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.ListSelectionModel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 
 public class UTDPermintaanDarah extends JDialog {
+    static final int AUTO_REFRESH_INTERVAL_MS = 10_000;
+
     private final DefaultTableModel model = new DefaultTableModel(
             new Object[]{"No", "Tgl Permintaan", "Jenis Rawat", "No. Rawat", "No. RM", "Nama Pasien",
                 "Komponen", "Gol. Darah", "Rhesus", "Jumlah", "Indikasi",
@@ -60,6 +67,11 @@ public class UTDPermintaanDarah extends JDialog {
     private final JButton handoverButton = new JButton("Serahkan");
     private final JButton cancelButton = new JButton("Hapus Permintaan");
     private final JButton bagsButton = new JButton("Lihat Kantong");
+    private final JLabel refreshStatus
+            = new JLabel("Pemantauan otomatis ("
+                    + AUTO_REFRESH_INTERVAL_MS / 1000 + " detik); data awal sedang dimuat.");
+    private SwingWorker<List<Object[]>, Void> requestRefreshWorker;
+    private boolean manualRefreshPending;
 
     public UTDPermintaanDarah(Frame parent, boolean modal) {
         super(parent, modal);
@@ -73,6 +85,9 @@ public class UTDPermintaanDarah extends JDialog {
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         dateFrom.setDisplayFormat("dd-MM-yyyy");
         dateTo.setDisplayFormat("dd-MM-yyyy");
+        Date today = new Date();
+        dateFrom.setDate(today);
+        dateTo.setDate(today);
         dateFrom.setPreferredSize(new Dimension(145, 28));
         dateTo.setPreferredSize(new Dimension(145, 28));
         filters.add(new JLabel("Tanggal dari:"));
@@ -93,7 +108,13 @@ public class UTDPermintaanDarah extends JDialog {
         controls.add(filters);
         controls.add(searchFilters);
         north.add(controls, BorderLayout.NORTH);
-        north.add(new JLabel("Reservasi mencocokkan komponen, golongan darah, rhesus, dan masa berlaku; verifikasi kompatibilitas/crossmatch tetap wajib."), BorderLayout.SOUTH);
+        refreshStatus.setForeground(new Color(12, 132, 82));
+        refreshStatus.setFont(refreshStatus.getFont().deriveFont(Font.BOLD));
+        JPanel notices = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        notices.add(refreshStatus);
+        notices.add(new JLabel("Reservasi mencocokkan komponen, golongan darah, rhesus, dan masa berlaku; "
+                + "verifikasi kompatibilitas/crossmatch tetap wajib."));
+        north.add(notices, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -130,8 +151,8 @@ public class UTDPermintaanDarah extends JDialog {
         approveButton.addActionListener(event -> changeStatus("Disetujui"));
         rejectButton.addActionListener(event -> changeStatus("Ditolak"));
         prepareButton.addActionListener(event -> changeStatus("Disiapkan"));
-        handoverButton.addActionListener(event -> changeStatus("Diserahkan"));
-        cancelButton.addActionListener(event -> changeStatus("Dibatalkan"));
+        handoverButton.addActionListener(event -> handOverSelectedBags());
+        cancelButton.addActionListener(event -> cancelOrReturnRemainingBags());
         bagsButton.addActionListener(event -> showBags());
 
         setSize(1250, 560);
@@ -144,25 +165,90 @@ public class UTDPermintaanDarah extends JDialog {
     }
 
     public void tampil() {
+        refreshRequestList(false);
+    }
+
+    void refreshAutomatically() {
+        if (!table.isShowing() || table.isEditing()) {
+            return;
+        }
+        refreshRequestList(true);
+    }
+
+    private void refreshRequestList(boolean automatic) {
         String startDate = formatDate(dateFrom.getDate());
         String endDate = formatDate(dateTo.getDate());
         if (startDate.isEmpty() || endDate.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Tanggal awal dan akhir harus diisi.",
-                    "Rentang Tanggal Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            showDateFilterError(automatic, "Tanggal awal dan akhir harus diisi.");
             return;
         }
         if (startDate.compareTo(endDate) > 0) {
-            JOptionPane.showMessageDialog(this, "Tanggal awal tidak boleh melewati tanggal akhir.",
-                    "Rentang Tanggal Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            showDateFilterError(automatic, "Tanggal awal tidak boleh melewati tanggal akhir.");
             return;
         }
 
-        model.setRowCount(0);
-        String status = statusFilter.getSelectedItem().toString();
+        if (requestRefreshWorker != null) {
+            if (!automatic) {
+                manualRefreshPending = true;
+            }
+            return;
+        }
+
+        final String status = statusFilter.getSelectedItem().toString();
         String careType = careTypeFilter.getSelectedItem().toString();
-        String careTypeCode = "Rawat Inap".equals(careType) ? "Ranap"
+        final String careTypeCode = "Rawat Inap".equals(careType) ? "Ranap"
                 : "Rawat Jalan".equals(careType) ? "Ralan" : "Semua";
-        String keyword = "%" + search.getText().trim() + "%";
+        final String keyword = "%" + search.getText().trim() + "%";
+        final Long selectedId = selectedRequestIdOrNull();
+        final String queryStartDate = startDate;
+        final String queryEndDate = endDate;
+        final boolean showErrors = !automatic;
+        SwingWorker<List<Object[]>, Void> worker = new SwingWorker<List<Object[]>, Void>() {
+            @Override
+            protected List<Object[]> doInBackground() throws Exception {
+                return queryRequestRows(queryStartDate, queryEndDate, status,
+                        careTypeCode, keyword);
+            }
+
+            @Override
+            protected void done() {
+                if (requestRefreshWorker != this) {
+                    return;
+                }
+                requestRefreshWorker = null;
+                try {
+                    int newRequests = replaceRequestRows(get(), selectedId);
+                    String refreshedAt = new SimpleDateFormat("HH:mm:ss").format(new Date());
+                    setRefreshStatus(newRequests > 0
+                            ? newRequests + " permintaan baru masuk; diperbarui " + refreshedAt
+                            : (showErrors ? "Daftar dimuat ulang " : "Otomatis diperbarui ")
+                                    + refreshedAt, false);
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    setRefreshStatus("Pembaruan daftar terhenti.", true);
+                } catch (ExecutionException failure) {
+                    Throwable cause = failure.getCause();
+                    String message = cause == null ? failure.getMessage() : cause.getMessage();
+                    setRefreshStatus("Gagal memperbarui daftar: " + message, true);
+                    if (showErrors) {
+                        showDatabaseError(cause instanceof SQLException
+                                ? (SQLException) cause
+                                : new SQLException("Gagal memuat permintaan darah.", cause));
+                    }
+                }
+
+                if (manualRefreshPending) {
+                    manualRefreshPending = false;
+                    refreshRequestList(false);
+                }
+            }
+        };
+        requestRefreshWorker = worker;
+        worker.execute();
+    }
+
+    private List<Object[]> queryRequestRows(String startDate, String endDate,
+            String status, String careTypeCode, String keyword) throws SQLException {
         String sql = "select p.id_permintaan,date_format(p.tgl_permintaan,'%d-%m-%Y'),"
                 + "case when r.status_lanjut='Ranap' then 'Rawat Inap' "
                 + "when r.status_lanjut='Ralan' then 'Rawat Jalan' else 'Tidak diketahui' end,"
@@ -180,34 +266,85 @@ public class UTDPermintaanDarah extends JDialog {
                 + "(cast(p.id_permintaan as char) like ? or p.no_rawat like ? "
                 + "or r.no_rkm_medis like ? or ps.nm_pasien like ? or k.nama like ? "
                 + "or p.indikasi like ?) order by p.tgl_permintaan desc,p.id_permintaan desc";
-        try {
-            Connection connection = getConnection();
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, status);
-                statement.setString(2, status);
-                statement.setString(3, startDate);
-                statement.setString(4, endDate);
-                statement.setString(5, careTypeCode);
-                statement.setString(6, careTypeCode);
-                for (int i = 7; i <= 12; i++) {
-                    statement.setString(i, keyword);
-                }
-                try (ResultSet result = statement.executeQuery()) {
-                    while (result.next()) {
-                        model.addRow(new Object[]{
-                            result.getLong(1), result.getString(2), result.getString(3),
-                            result.getString(4), result.getString(5), result.getString(6),
-                            result.getString(7), result.getString(8), result.getString(9),
-                            result.getInt(10), result.getString(11), result.getString(12),
-                            result.getString(13)
-                        });
-                    }
+        List<Object[]> rows = new ArrayList<>();
+        try (Connection connection = koneksiDB.condbTransaksi();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, status);
+            statement.setString(2, status);
+            statement.setString(3, startDate);
+            statement.setString(4, endDate);
+            statement.setString(5, careTypeCode);
+            statement.setString(6, careTypeCode);
+            for (int i = 7; i <= 12; i++) {
+                statement.setString(i, keyword);
+            }
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    rows.add(new Object[]{
+                        result.getLong(1), result.getString(2), result.getString(3),
+                        result.getString(4), result.getString(5), result.getString(6),
+                        result.getString(7), result.getString(8), result.getString(9),
+                        result.getInt(10), result.getString(11), result.getString(12),
+                        result.getString(13)
+                    });
                 }
             }
-        } catch (SQLException failure) {
-            showDatabaseError(failure);
+        }
+        return rows;
+    }
+
+    private int replaceRequestRows(List<Object[]> rows, Long selectedId) {
+        Set<String> existingIds = new HashSet<>();
+        for (int row = 0; row < model.getRowCount(); row++) {
+            existingIds.add(model.getValueAt(row, 0).toString());
+        }
+        int newRequests = 0;
+        int selectedModelRow = -1;
+        table.clearSelection();
+        model.setRowCount(0);
+        for (Object[] row : rows) {
+            String requestId = row[0].toString();
+            if ("Baru".equals(row[11]) && !existingIds.contains(requestId)) {
+                newRequests++;
+            }
+            model.addRow(row);
+            if (selectedId != null && selectedId.toString().equals(requestId)) {
+                selectedModelRow = model.getRowCount() - 1;
+            }
+        }
+        if (selectedModelRow >= 0) {
+            int selectedViewRow = table.convertRowIndexToView(selectedModelRow);
+            if (selectedViewRow >= 0) {
+                table.setRowSelectionInterval(selectedViewRow, selectedViewRow);
+                table.scrollRectToVisible(table.getCellRect(selectedViewRow, 0, true));
+            }
         }
         updateActions();
+        return newRequests;
+    }
+
+    private Long selectedRequestIdOrNull() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow < 0) {
+            return null;
+        }
+        int modelRow = table.convertRowIndexToModel(selectedRow);
+        return Long.valueOf(model.getValueAt(modelRow, 0).toString());
+    }
+
+    private void showDateFilterError(boolean automatic, String message) {
+        if (automatic) {
+            setRefreshStatus(message + " Periksa filter tanggal.", true);
+        } else {
+            JOptionPane.showMessageDialog(this, message,
+                    "Rentang Tanggal Tidak Valid", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void setRefreshStatus(String message, boolean failed) {
+        refreshStatus.setText(message);
+        refreshStatus.setForeground(failed ? new Color(183, 28, 28) : new Color(12, 132, 82));
+        refreshStatus.setToolTipText(message);
     }
 
     private void searchAction(ActionEvent event) {
@@ -309,6 +446,149 @@ public class UTDPermintaanDarah extends JDialog {
         } catch (IllegalStateException failure) {
             JOptionPane.showMessageDialog(this, failure.getMessage(),
                     "Permintaan Tidak Dapat Diproses", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException failure) {
+            showDatabaseError(failure);
+        }
+    }
+
+    private void handOverSelectedBags() {
+        long id = selectedRequestId();
+        if (id < 0) {
+            return;
+        }
+        if (!"Disiapkan".equals(selectedStatus())) {
+            JOptionPane.showMessageDialog(this,
+                    "Permintaan harus berstatus Disiapkan sebelum kantong diserahkan.",
+                    "Status Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        DefaultTableModel bagModel = new DefaultTableModel(
+                new Object[]{"Serahkan", "No. Kantong", "Gol. Darah", "Rhesus", "Kedaluwarsa"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return column == 0;
+            }
+
+            @Override
+            public Class<?> getColumnClass(int column) {
+                return column == 0 ? Boolean.class : String.class;
+            }
+        };
+        String sql = "select s.no_kantong,s.golongan_darah,s.resus,"
+                + "date_format(s.tanggal_kadaluarsa,'%d-%m-%Y') "
+                + "from utd_permintaan_darah_kantong k "
+                + "join utd_stok_darah s on s.no_kantong=k.no_kantong "
+                + "where k.id_permintaan=? and k.status='Dipesan' "
+                + "and s.status='Dipesan' and s.tanggal_kadaluarsa>=curdate() "
+                + "order by s.tanggal_kadaluarsa,s.no_kantong";
+        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    bagModel.addRow(new Object[]{
+                        Boolean.FALSE, result.getString(1), result.getString(2),
+                        result.getString(3), result.getString(4)
+                    });
+                }
+            }
+        } catch (SQLException failure) {
+            showDatabaseError(failure);
+            return;
+        }
+        if (bagModel.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Tidak ada kantong booking yang masih tersedia untuk diserahkan.",
+                    "Kantong Tidak Tersedia", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        JTable bagTable = new JTable(bagModel);
+        bagTable.setPreferredScrollableViewportSize(new Dimension(620, 260));
+        JScrollPane bagScroll = new JScrollPane(bagTable);
+        JPanel picker = new JPanel(new BorderLayout(0, 6));
+        picker.add(new JLabel("Centang kantong yang diserahkan. Kantong lainnya tetap dibooking."),
+                BorderLayout.NORTH);
+        picker.add(bagScroll, BorderLayout.CENTER);
+        int choice = JOptionPane.showConfirmDialog(this, picker,
+                "Pilih Kantong yang Diserahkan",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+        if (bagTable.isEditing()) {
+            bagTable.getCellEditor().stopCellEditing();
+        }
+
+        List<String> selectedBags = new ArrayList<>();
+        for (int row = 0; row < bagModel.getRowCount(); row++) {
+            if (Boolean.TRUE.equals(bagModel.getValueAt(row, 0))) {
+                selectedBags.add(bagModel.getValueAt(row, 1).toString());
+            }
+        }
+        if (selectedBags.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Pilih minimal satu kantong yang akan diserahkan.",
+                    "Kantong Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            String requestStatus = updateHandover(id, selectedBags);
+            tampil();
+            JOptionPane.showMessageDialog(this,
+                    "Penyerahan " + selectedBags.size() + " kantong berhasil.\n"
+                    + ("Disiapkan".equals(requestStatus)
+                            ? "Sisa kantong tetap dibooking dan dapat diserahkan kemudian."
+                            : "Semua kantong sudah diserahkan."),
+                    "Penyerahan Kantong", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IllegalStateException failure) {
+            JOptionPane.showMessageDialog(this, failure.getMessage(),
+                    "Penyerahan Tidak Dapat Diproses", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException failure) {
+            showDatabaseError(failure);
+        }
+    }
+
+    private void cancelOrReturnRemainingBags() {
+        long id = selectedRequestId();
+        if (id < 0) {
+            return;
+        }
+        if (!"Disiapkan".equals(selectedStatus())) {
+            changeStatus("Dibatalkan");
+            return;
+        }
+
+        String reason = JOptionPane.showInputDialog(this,
+                "Masukkan alasan mengembalikan sisa booking:");
+        if (reason == null) {
+            return;
+        }
+        reason = reason.trim();
+        if (reason.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Alasan wajib diisi.",
+                    "Data Belum Lengkap", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Sisa kantong yang belum diserahkan akan dikembalikan ke stok. "
+                + "Kantong yang sudah diserahkan tetap tercatat. Lanjutkan?",
+                "Kembalikan Sisa Booking", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+            String requestStatus = returnRemainingBags(id, reason);
+            tampil();
+            JOptionPane.showMessageDialog(this,
+                    "Sisa booking berhasil dikembalikan.\nStatus permintaan: "
+                    + requestStatus + ".",
+                    "Booking Dikembalikan", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IllegalStateException failure) {
+            JOptionPane.showMessageDialog(this, failure.getMessage(),
+                    "Booking Tidak Dapat Dikembalikan", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException failure) {
             showDatabaseError(failure);
         }
@@ -455,8 +735,6 @@ public class UTDPermintaanDarah extends JDialog {
                     reserveBags(connection, id, request);
                 } else if ("Disiapkan".equals(targetStatus)) {
                     ensureReservedBags(connection, id, request);
-                } else if ("Diserahkan".equals(targetStatus)) {
-                    handOverBags(connection, id, request);
                 } else if ("Dibatalkan".equals(targetStatus)) {
                     releaseBags(connection, id, request, request.status);
                 }
@@ -571,39 +849,173 @@ public class UTDPermintaanDarah extends JDialog {
         }
     }
 
-    private void handOverBags(Connection connection, long id, Permintaan request) throws SQLException {
-        ensureReservedBags(connection, id, request);
-        String sql = "select k.no_kantong from utd_permintaan_darah_kantong k "
-                + "join utd_stok_darah s on s.no_kantong=k.no_kantong "
-                + "where k.id_permintaan=? and k.status='Dipesan' "
-                + "and s.status='Dipesan' and s.tanggal_kadaluarsa>=curdate() for update";
-        List<String> bags = new ArrayList<>();
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, id);
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    bags.add(result.getString(1));
+    private String updateHandover(long id, List<String> bags) throws SQLException {
+        if (bags.isEmpty()) {
+            throw new IllegalStateException("Pilih minimal satu kantong yang akan diserahkan.");
+        }
+        try (Connection connection = koneksiDB.condbTransaksi()) {
+            connection.setAutoCommit(false);
+            try {
+                Permintaan request = loadRequestForUpdate(connection, id);
+                if (request == null || !"Disiapkan".equals(request.status)) {
+                    throw new IllegalStateException(
+                            "Status permintaan berubah. Muat ulang sebelum menyerahkan kantong.");
                 }
+
+                String lockSql = "select s.no_kantong from utd_permintaan_darah_kantong k "
+                        + "join utd_stok_darah s on s.no_kantong=k.no_kantong "
+                        + "where k.id_permintaan=? and k.no_kantong=? "
+                        + "and k.status='Dipesan' and s.status='Dipesan' "
+                        + "and s.tanggal_kadaluarsa>=curdate() for update";
+                try (PreparedStatement lockBag = connection.prepareStatement(lockSql);
+                     PreparedStatement updateStock = connection.prepareStatement(
+                             "update utd_stok_darah set status='Diambil' "
+                             + "where no_kantong=? and status='Dipesan' "
+                             + "and tanggal_kadaluarsa>=curdate()");
+                     PreparedStatement updateReservation = connection.prepareStatement(
+                             "update utd_permintaan_darah_kantong set status='Diserahkan' "
+                             + "where id_permintaan=? and no_kantong=? and status='Dipesan'")) {
+                    for (String bag : bags) {
+                        lockBag.setLong(1, id);
+                        lockBag.setString(2, bag);
+                        try (ResultSet result = lockBag.executeQuery()) {
+                            if (!result.next()) {
+                                throw new IllegalStateException("Kantong " + bag
+                                        + " tidak lagi dibooking atau sudah kedaluwarsa.");
+                            }
+                        }
+
+                        updateStock.setString(1, bag);
+                        if (updateStock.executeUpdate() != 1) {
+                            throw new IllegalStateException("Status stok kantong " + bag
+                                    + " berubah. Penyerahan dibatalkan.");
+                        }
+                        updateReservation.setLong(1, id);
+                        updateReservation.setString(2, bag);
+                        if (updateReservation.executeUpdate() != 1) {
+                            throw new IllegalStateException("Data booking kantong " + bag
+                                    + " berubah. Penyerahan dibatalkan.");
+                        }
+                    }
+                }
+
+                String targetStatus = reservedBagCount(connection, id) == 0
+                        ? "Diserahkan" : "Disiapkan";
+                String note = "Penyerahan " + bags.size() + " kantong ["
+                        + summarizeBagNumbers(bags) + "]"
+                        + ("Disiapkan".equals(targetStatus)
+                                ? " sebagian; sisa kantong tetap dibooking."
+                                : " selesai.");
+                note = limitAuditNote(note);
+                if (!request.status.equals(targetStatus)) {
+                    updatePreparedRequestStatus(connection, id, request.status,
+                            targetStatus, note);
+                }
+                recordStatus(connection, id, request.status, targetStatus, note);
+                connection.commit();
+                return targetStatus;
+            } catch (SQLException | RuntimeException failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
             }
         }
-        try (PreparedStatement updateStock = connection.prepareStatement(
-                    "update utd_stok_darah set status='Diambil' where no_kantong=? "
-                    + "and status='Dipesan' and tanggal_kadaluarsa>=curdate()");
-             PreparedStatement updateReservation = connection.prepareStatement(
-                    "update utd_permintaan_darah_kantong set status='Diserahkan' "
-                    + "where id_permintaan=? and no_kantong=? and status='Dipesan'")) {
-            for (String bag : bags) {
-                updateStock.setString(1, bag);
-                if (updateStock.executeUpdate() != 1) {
-                    throw new IllegalStateException("Status stok kantong " + bag
-                            + " berubah. Penyerahan dibatalkan.");
+    }
+
+    private String returnRemainingBags(long id, String reason) throws SQLException {
+        try (Connection connection = koneksiDB.condbTransaksi()) {
+            connection.setAutoCommit(false);
+            try {
+                Permintaan request = loadRequestForUpdate(connection, id);
+                if (request == null || !"Disiapkan".equals(request.status)) {
+                    throw new IllegalStateException(
+                            "Status permintaan berubah. Muat ulang sebelum mengembalikan booking.");
                 }
-                updateReservation.setLong(1, id);
-                updateReservation.setString(2, bag);
-                if (updateReservation.executeUpdate() != 1) {
-                    throw new IllegalStateException("Data reservasi kantong " + bag
-                            + " berubah. Penyerahan dibatalkan.");
+
+                List<String> bags = new ArrayList<>();
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "select no_kantong from utd_permintaan_darah_kantong "
+                        + "where id_permintaan=? and status='Dipesan' for update")) {
+                    statement.setLong(1, id);
+                    try (ResultSet result = statement.executeQuery()) {
+                        while (result.next()) {
+                            bags.add(result.getString(1));
+                        }
+                    }
                 }
+                if (bags.isEmpty()) {
+                    throw new IllegalStateException(
+                            "Tidak ada sisa kantong yang masih dibooking.");
+                }
+
+                try (PreparedStatement updateStock = connection.prepareStatement(
+                            "update utd_stok_darah set status=if(tanggal_kadaluarsa<curdate(),"
+                            + "'Kadaluarsa','Ada') where no_kantong=? and status='Dipesan'");
+                     PreparedStatement updateReservation = connection.prepareStatement(
+                            "update utd_permintaan_darah_kantong set status='Dibatalkan' "
+                            + "where id_permintaan=? and no_kantong=? and status='Dipesan'")) {
+                    for (String bag : bags) {
+                        updateStock.setString(1, bag);
+                        if (updateStock.executeUpdate() != 1) {
+                            throw new IllegalStateException("Status stok kantong " + bag
+                                    + " berubah. Pengembalian dibatalkan.");
+                        }
+                        updateReservation.setLong(1, id);
+                        updateReservation.setString(2, bag);
+                        if (updateReservation.executeUpdate() != 1) {
+                            throw new IllegalStateException("Data booking kantong " + bag
+                                    + " berubah. Pengembalian dibatalkan.");
+                        }
+                    }
+                }
+
+                int handedOverCount;
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "select count(*) from utd_permintaan_darah_kantong "
+                        + "where id_permintaan=? and status='Diserahkan'")) {
+                    statement.setLong(1, id);
+                    try (ResultSet result = statement.executeQuery()) {
+                        result.next();
+                        handedOverCount = result.getInt(1);
+                    }
+                }
+                String targetStatus = handedOverCount > 0 ? "Diserahkan" : "Dibatalkan";
+                String note = (handedOverCount > 0
+                        ? "Sisa booking dikembalikan: " : "Permintaan dibatalkan: ")
+                        + bags.size() + " kantong [" + summarizeBagNumbers(bags)
+                        + "]. Alasan: " + reason;
+                note = limitAuditNote(note);
+                updatePreparedRequestStatus(connection, id, request.status,
+                        targetStatus, note);
+                recordStatus(connection, id, request.status, targetStatus, note);
+                connection.commit();
+                return targetStatus;
+            } catch (SQLException | RuntimeException failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw failure;
+            }
+        }
+    }
+
+    private void updatePreparedRequestStatus(Connection connection, long id,
+            String currentStatus, String targetStatus, String note) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "update utd_permintaan_darah set status=?,nip_utd=?,"
+                + "tanggal_status=now(),catatan_utd=? where id_permintaan=? and status=?")) {
+            statement.setString(1, targetStatus);
+            statement.setString(2, akses.getkode());
+            statement.setString(3, note);
+            statement.setLong(4, id);
+            statement.setString(5, currentStatus);
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalStateException("Status permintaan berubah. Muat ulang data.");
             }
         }
     }
@@ -669,6 +1081,23 @@ public class UTDPermintaanDarah extends JDialog {
         }
     }
 
+    private String summarizeBagNumbers(List<String> bags) {
+        StringBuilder summary = new StringBuilder();
+        for (int i = 0; i < bags.size(); i++) {
+            String number = (summary.length() == 0 ? "" : ", ") + bags.get(i);
+            if (summary.length() + number.length() > 150) {
+                summary.append("... +").append(bags.size() - i).append(" lainnya");
+                break;
+            }
+            summary.append(number);
+        }
+        return summary.toString();
+    }
+
+    private String limitAuditNote(String note) {
+        return note.length() <= 255 ? note : note.substring(0, 252) + "...";
+    }
+
     private void showBags() {
         long id = selectedRequestId();
         if (id < 0) {
@@ -726,6 +1155,8 @@ public class UTDPermintaanDarah extends JDialog {
         handoverButton.setEnabled("Disiapkan".equals(status));
         cancelButton.setEnabled("Baru".equals(status) || "Diverifikasi".equals(status)
                 || "Disetujui".equals(status) || "Disiapkan".equals(status));
+        cancelButton.setText("Disiapkan".equals(status)
+                ? "Kembalikan Sisa Booking" : "Hapus Permintaan");
         bagsButton.setEnabled(selected);
     }
 

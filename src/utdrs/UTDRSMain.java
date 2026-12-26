@@ -6,16 +6,21 @@ import ipsrs.IPSRSCariPengambilanPenunjangUTD;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Frame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JEditorPane;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
@@ -26,6 +31,10 @@ public class UTDRSMain extends JPanel {
     private final List<FormTab> formTabs = new ArrayList<>();
     private final javax.swing.Timer requestNotificationTimer
             = new javax.swing.Timer(60_000, event -> checkPendingRequestNotifications());
+    private final javax.swing.Timer requestAutoRefreshTimer
+            = new javax.swing.Timer(
+                    UTDPermintaanDarah.AUTO_REFRESH_INTERVAL_MS,
+                    event -> refreshSelectedRequestList());
 
     public UTDRSMain(Frame parent, Runnable closeAction) {
         this.parent = parent;
@@ -64,11 +73,14 @@ public class UTDRSMain extends JPanel {
         super.addNotify();
         requestNotificationTimer.setInitialDelay(5_000);
         requestNotificationTimer.start();
+        requestAutoRefreshTimer.setInitialDelay(UTDPermintaanDarah.AUTO_REFRESH_INTERVAL_MS);
+        requestAutoRefreshTimer.start();
     }
 
     @Override
     public void removeNotify() {
         requestNotificationTimer.stop();
+        requestAutoRefreshTimer.stop();
         super.removeNotify();
     }
 
@@ -77,9 +89,21 @@ public class UTDRSMain extends JPanel {
             return;
         }
         for (FormTab tab : formTabs) {
-            if (tab.panel == tabs.getSelectedComponent()
+            if (isSelected(tab)
                     && tab.form instanceof UTDPermintaanDarah) {
                 ((UTDPermintaanDarah) tab.form).notifyPendingRequests();
+                return;
+            }
+        }
+    }
+
+    private void refreshSelectedRequestList() {
+        if (!isShowing()) {
+            return;
+        }
+        for (FormTab tab : formTabs) {
+            if (isSelected(tab) && tab.form instanceof UTDPermintaanDarah) {
+                ((UTDPermintaanDarah) tab.form).refreshAutomatically();
                 return;
             }
         }
@@ -133,38 +157,54 @@ public class UTDRSMain extends JPanel {
             form.isCek();
             return form;
         });
-        addFormTab("Pemisahan Darah", akses.getutd_pemisahan_darah(), () -> {
-            UTDPemisahanDarah form = new UTDPemisahanDarah(parent, false);
-            form.isCek();
-            return form;
-        });
-        addFormTab("Donor Darah", akses.getutd_donor(), () -> {
+        JTabbedPane donorTabs = new JTabbedPane(
+                JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+        JPanel donorGroup = new JPanel(new BorderLayout());
+        donorGroup.setBackground(new Color(245, 248, 250));
+        donorGroup.add(donorTabs, BorderLayout.CENTER);
+        addFormTab(donorTabs, donorGroup, "Pemisahan Darah",
+                akses.getutd_pemisahan_darah(), () -> {
+                    UTDPemisahanDarah form = new UTDPemisahanDarah(parent, false);
+                    form.isCek();
+                    return form;
+                });
+        addFormTab(donorTabs, donorGroup, "Donor Darah", akses.getutd_donor(), () -> {
             UTDDonor form = new UTDDonor(parent, false);
             form.isCek();
             return form;
         });
-        addFormTab("Pendonor", akses.getutd_pendonor(), () -> {
+        addFormTab(donorTabs, donorGroup, "Pendonor", akses.getutd_pendonor(), () -> {
             UTDPendonor form = new UTDPendonor(parent, false);
             form.isCek();
             return form;
         });
-        addFormTab("Cekal Darah", akses.getutd_cekal_darah(), () -> {
+        addFormTab(donorTabs, donorGroup, "Cekal Darah", akses.getutd_cekal_darah(), () -> {
             UTDCekalDarah form = new UTDCekalDarah(parent, false);
             form.isCek();
             return form;
         });
-        addFormTab("Pengambilan BHP Medis", akses.getpengambilan_utd2(), () -> {
-            DlgCariPengambilanUTD form = new DlgCariPengambilanUTD(parent, false);
-            form.setHapus();
-            form.tampil();
-            return form;
-        });
-        addFormTab("BHP Medis Rusak", akses.getutd_medis_rusak(), () -> {
+        if (donorTabs.getTabCount() > 0) {
+            tabs.addTab("Kelola Donor", donorGroup);
+            donorTabs.addChangeListener(event -> loadSelectedTab());
+        }
+        JTabbedPane bhpTabs = new JTabbedPane(
+                JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+        JPanel bhpGroup = new JPanel(new BorderLayout());
+        bhpGroup.setBackground(new Color(245, 248, 250));
+        bhpGroup.add(bhpTabs, BorderLayout.CENTER);
+        addFormTab(bhpTabs, bhpGroup, "Pengambilan BHP Medis",
+                akses.getpengambilan_utd2(), () -> {
+                    DlgCariPengambilanUTD form = new DlgCariPengambilanUTD(parent, false);
+                    form.setHapus();
+                    form.tampil();
+                    return form;
+                });
+        addFormTab(bhpTabs, bhpGroup, "BHP Medis Rusak", akses.getutd_medis_rusak(), () -> {
             UTDMedisRusak form = new UTDMedisRusak(parent, false);
             form.isCek();
             return form;
         });
-        addFormTab("Pengambilan BHP Non Medis",
+        addFormTab(bhpTabs, bhpGroup, "Pengambilan BHP Non Medis",
                 akses.getpengambilan_penunjang_utd2(), () -> {
                     IPSRSCariPengambilanPenunjangUTD form
                             = new IPSRSCariPengambilanPenunjangUTD(parent, false);
@@ -172,32 +212,181 @@ public class UTDRSMain extends JPanel {
                     form.tampil();
                     return form;
                 });
-        addFormTab("BHP Non Medis Rusak", akses.getutd_penunjang_rusak(), () -> {
-            UTDPenunjangRusak form = new UTDPenunjangRusak(parent, false);
-            form.isCek();
-            return form;
-        });
+        addFormTab(bhpTabs, bhpGroup, "BHP Non Medis Rusak",
+                akses.getutd_penunjang_rusak(), () -> {
+                    UTDPenunjangRusak form = new UTDPenunjangRusak(parent, false);
+                    form.isCek();
+                    return form;
+                });
+        if (bhpTabs.getTabCount() > 0) {
+            tabs.addTab("Kelola BHP", bhpGroup);
+            bhpTabs.addChangeListener(event -> loadSelectedTab());
+        }
 
+        addGuideTab();
         if (formTabs.isEmpty()) {
-            tabs.addTab("UTDRS", new JLabel("Akun ini belum memiliki hak akses menu UTDRS."));
             return;
         }
         tabs.addChangeListener(event -> loadSelectedTab());
     }
 
+    private void addGuideTab() {
+        JPanel guide = new JPanel(new BorderLayout(0, 12));
+        guide.setBackground(new Color(245, 248, 250));
+        guide.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+
+        JPanel heading = new JPanel(new BorderLayout(0, 4));
+        heading.setOpaque(false);
+        JLabel title = new JLabel("Petunjuk dan Alur UTDRS");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 20f));
+        title.setForeground(new Color(42, 57, 68));
+        heading.add(title, BorderLayout.NORTH);
+        JLabel subtitle = new JLabel(
+                "Panduan permintaan darah, pengelolaan kantong, penyerahan, pengembalian, dan pencatatan.");
+        subtitle.setForeground(new Color(91, 108, 120));
+        heading.add(subtitle, BorderLayout.CENTER);
+        guide.add(heading, BorderLayout.NORTH);
+
+        JEditorPane instructions = new JEditorPane();
+        instructions.setContentType("text/html");
+        instructions.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        instructions.setFont(new Font("Tahoma", Font.PLAIN, 13));
+        instructions.setForeground(new Color(42, 57, 68));
+        instructions.setBackground(Color.WHITE);
+        instructions.setEditable(false);
+        instructions.setText(
+                "<html><body style='font-family:Tahoma; font-size:10pt; color:#2a3944; "
+                + "margin:12px;'>"
+                + "<h2 align='center'>DIAGRAM ALUR PERMINTAAN DAN PENYERAHAN</h2>"
+                + "<table width='96%' align='center' border='0' cellspacing='0' cellpadding='6'>"
+                + "<tr><td bgcolor='#eaf3fb' align='center'><b>1. Permintaan dibuat</b><br>"
+                + "Permintaan dari IGD, poliklinik, atau rawat inap masuk ke menu Permintaan Darah.</td></tr>"
+                + "<tr><td align='center'><font color='#0c8452'><b>↓</b></font></td></tr>"
+                + "<tr><td bgcolor='#f2f7fa' align='center'><b>2. Verifikasi</b><br>"
+                + "Periksa identitas, asal perawatan, komponen, jumlah, golongan darah/Rhesus, hasil lab, dan crossmatch.</td></tr>"
+                + "<tr><td align='center'><font color='#0c8452'><b>↓</b></font></td></tr>"
+                + "<tr><td bgcolor='#eaf3fb' align='center'><b>3. Setujui &amp; Reservasi</b><br>"
+                + "Kantong yang cocok dibooking per nomor kantong dan berstatus Dipesan.</td></tr>"
+                + "<tr><td align='center'><font color='#0c8452'><b>↓</b></font></td></tr>"
+                + "<tr><td bgcolor='#f2f7fa' align='center'><b>4. Siapkan</b><br>"
+                + "Siapkan kantong yang dibooking sebelum proses penyerahan.</td></tr>"
+                + "<tr><td align='center'><font color='#0c8452'><b>↓</b></font></td></tr>"
+                + "<tr><td bgcolor='#eaf3fb' align='center'><b>5. Pilih kantong yang benar-benar diserahkan</b><br>"
+                + "Centang satu atau beberapa kantong. Kantong terpilih menjadi Diambil/Diserahkan; kantong lain tetap Dipesan.</td></tr>"
+                + "<tr><td align='center'><b>Pilih kondisi yang sesuai untuk sisa booking:</b></td></tr>"
+                + "<tr><td><table width='100%' border='0' cellspacing='5' cellpadding='7'><tr>"
+                + "<td width='33%' bgcolor='#e8f5e9' align='center'><b>A. Semua sudah diserahkan</b><br>"
+                + "Permintaan berstatus Diserahkan. Tidak perlu mengembalikan kantong.</td>"
+                + "<td width='33%' bgcolor='#fff8e1' align='center'><b>B. Sisa masih dibutuhkan</b><br>"
+                + "Biarkan berstatus Dipesan. Serahkan kemudian dengan mengulangi langkah 5.</td>"
+                + "<td width='33%' bgcolor='#fcefeb' align='center'><b>C. Sisa tidak diperlukan</b><br>"
+                + "Klik Kembalikan Sisa Booking dan isi alasan. Stok kembali Ada atau Kadaluarsa.</td>"
+                + "</tr></table></td></tr>"
+                + "<tr><td align='center'><font color='#0c8452'><b>↓</b></font></td></tr>"
+                + "<tr><td bgcolor='#e8f5e9' align='center'><b>6. Proses selesai dan tercatat</b><br>"
+                + "Jika pernah ada penyerahan, permintaan ditutup sebagai Diserahkan. Jika tidak ada kantong yang diserahkan, "
+                + "permintaan ditutup sebagai Dibatalkan. Semua tahap masuk ke Riwayat Transaksi Darah.</td></tr>"
+                + "</table>"
+                + "<hr>"
+                + "<h2>PENJELASAN LENGKAP</h2>"
+                + "<h3>1. Membaca asal dan data permintaan</h3>"
+                + "<p>Pastikan nama dan nomor rawat pasien sesuai. Untuk rawat jalan, periksa asal layanan seperti IGD umum, "
+                + "maternal, atau poliklinik. Untuk rawat inap, periksa ruang perawatan dan kelas. Pastikan komponen, jumlah "
+                + "kantong, indikasi, dan kebutuhan waktu telah sesuai dengan permintaan klinis.</p>"
+                + "<p>Tab Permintaan Darah memeriksa permintaan secara otomatis setiap 10 detik selama tab tersebut dibuka. "
+                + "Permintaan baru akan masuk ke daftar tanpa menekan Muat Ulang. Status pemantauan di bagian atas daftar "
+                + "menunjukkan waktu pembaruan atau jika terjadi kegagalan koneksi.</p>"
+                + "<h3>2. Memeriksa hasil laboratorium dan kompatibilitas</h3>"
+                + "<p>Pada formulir permintaan, gunakan tombol bergambar jepitan kertas untuk membuka hasil lab pada nomor rawat "
+                + "tersebut. Daftar menampilkan hasil yang tersedia agar petugas dapat memilih hasil yang paling relevan; hasil "
+                + "tidak dipilih otomatis. Periksa golongan darah dan Rhesus serta hasil pemeriksaan kompatibilitas/crossmatch "
+                + "sesuai prosedur rumah sakit sebelum menyetujui permintaan. Panduan ini tidak menggantikan SOP dan keputusan "
+                + "petugas medis yang berwenang.</p>"
+                + "<h3>3. Verifikasi, persetujuan, dan reservasi</h3>"
+                + "<ol>"
+                + "<li>Status Baru berarti permintaan belum diverifikasi. Klik Verifikasi setelah data dan dokumen pendukung diperiksa.</li>"
+                + "<li>Jika data belum benar atau permintaan tidak dapat dilanjutkan, jangan menyetujui. Gunakan tindakan penolakan "
+                + "atau pembatalan yang sesuai dan masukkan alasan.</li>"
+                + "<li>Klik Setujui &amp; Reservasi hanya setelah persyaratan terpenuhi. Sistem membooking kantong per nomor kantong "
+                + "dan memindahkannya dari Stok Tersedia ke Stok Dibooking; stok tersebut tidak untuk dipakai pada permintaan lain.</li>"
+                + "<li>Klik Siapkan saat kantong telah disiapkan untuk proses distribusi. Status ini belum berarti kantong sudah "
+                + "diberikan kepada perawatan.</li>"
+                + "</ol>"
+                + "<h3>4. Penyerahan seluruh atau sebagian kantong</h3>"
+                + "<p>Klik Serahkan, lalu centang hanya nomor kantong yang secara fisik benar-benar diserahkan. Periksa kembali "
+                + "nomor kantong dan jumlah sebelum mengonfirmasi. Kantong terpilih berubah menjadi Diambil pada stok dan "
+                + "Diserahkan pada rincian booking. Kantong yang tidak dicentang tetap Dipesan; permintaan tetap Disiapkan dan "
+                + "kantong tersebut bisa diserahkan pada kesempatan berikutnya. Contoh: dari dua kantong yang diminta, serahkan "
+                + "satu dahulu dan biarkan satu lagi dibooking selama masih diperlukan.</p>"
+                + "<h3>5. Mengembalikan sisa booking</h3>"
+                + "<p>Jika kantong yang belum diserahkan tidak lagi diperlukan, pilih Kembalikan Sisa Booking dan isi alasan "
+                + "pengembalian. Hanya kantong yang masih Dipesan yang dikembalikan; kantong yang sudah diserahkan tidak berubah. "
+                + "Stok yang belum kedaluwarsa kembali menjadi Ada, sedangkan stok yang sudah kedaluwarsa menjadi Kadaluarsa. "
+                + "Jika sebagian kantong sudah diserahkan, permintaan ditutup sebagai Diserahkan. Jika belum ada penyerahan sama "
+                + "sekali, permintaan ditutup sebagai Dibatalkan.</p>"
+                + "<h3>6. Mengelola kantong rusak</h3>"
+                + "<p>Kantong yang masih Ada maupun yang sudah Diambil dapat diubah menjadi Rusak melalui data stok. Isi alasan "
+                + "kerusakan secara jelas, misalnya kantong terjatuh atau kemasan bocor. Kantong Rusak tidak dapat dipakai lagi. "
+                + "Jika kerusakan baru diketahui setelah kantong diserahkan, ubah statusnya menjadi Rusak dan catat alasannya; "
+                + "catatan distribusi tetap dipertahankan, dan kantong tetap dapat ditelusuri pada tab Stok Telah Terdistribusi "
+                + "serta Stok Rusak.</p>"
+                + "<h3>7. Memahami tab stok dan laporan</h3>"
+                + "<ul>"
+                + "<li><b>Stok Tersedia:</b> kantong berstatus Ada dan belum kedaluwarsa.</li>"
+                + "<li><b>Stok Kadaluarsa:</b> kantong yang masa berlakunya telah lewat; jangan dipilih untuk penyerahan.</li>"
+                + "<li><b>Stok Dibooking:</b> kantong berstatus Dipesan untuk permintaan yang sudah disetujui.</li>"
+                + "<li><b>Stok Rusak:</b> kantong berstatus Rusak beserta alasan kerusakannya.</li>"
+                + "<li><b>Stok Telah Terdistribusi:</b> kantong yang telah diserahkan. Kantong yang kemudian rusak tetap "
+                + "menyimpan jejak distribusinya.</li>"
+                + "</ul>"
+                + "<p>Gunakan menu Cetak pada tab Stok Darah untuk memilih laporan yang sesuai dengan kategori tab yang sedang "
+                + "diperlukan.</p>"
+                + "<h3>8. Memeriksa Riwayat Transaksi Darah</h3>"
+                + "<p>Pilih rentang tanggal dan permintaan untuk meninjau status tiap kantong serta urutan perubahan proses. "
+                + "Riwayat mencatat waktu dan petugas, penyerahan sebagian beserta nomor kantong, pengembalian sisa booking dan "
+                + "alasannya, serta kejadian lain yang mengubah status. Gunakan detail dan cetak laporan untuk penelusuran "
+                + "transaksi; riwayat membantu audit dan tidak menghapus catatan penyerahan sebelumnya.</p>"
+                + "<h3>9. Menu Kelola Donor</h3>"
+                + "<p>Donor Darah, Pendonor, Cekal Darah, dan Pemisahan Darah dikelompokkan dalam satu tab utama karena "
+                + "berkaitan dengan pengelolaan donor dan darah. Pilih subtab sesuai pekerjaan. Subtab hanya ditampilkan "
+                + "jika akun memiliki hak akses untuk menu tersebut.</p>"
+                + "<h3>10. Menu Kelola BHP</h3>"
+                + "<p>Pengambilan BHP Medis, BHP Medis Rusak, Pengambilan BHP Non Medis, dan BHP Non Medis Rusak "
+                + "dikelompokkan dalam satu tab utama. Pilih subtab sesuai jenis barang dan pekerjaan; setiap subtab tetap "
+                + "mengikuti hak akses akun.</p>"
+                + "</body></html>");
+        instructions.setCaretPosition(0);
+        JScrollPane scroll = new JScrollPane(instructions);
+        scroll.setPreferredSize(new Dimension(800, 500));
+        guide.add(scroll, BorderLayout.CENTER);
+
+        tabs.addTab("Petunjuk & Alur", guide);
+    }
+
     private void addFormTab(String title, boolean allowed, Supplier<JDialog> formFactory) {
+        addFormTab(tabs, null, title, allowed, formFactory);
+    }
+
+    private void addFormTab(JTabbedPane tabContainer, JPanel topLevelPanel,
+            String title, boolean allowed, Supplier<JDialog> formFactory) {
         if (!allowed) {
             return;
         }
         JPanel tabPanel = new JPanel(new BorderLayout());
         tabPanel.setBackground(new Color(245, 248, 250));
-        tabs.addTab(title, tabPanel);
-        formTabs.add(new FormTab(tabPanel, formFactory));
+        tabContainer.addTab(title, tabPanel);
+        JPanel rootPanel = topLevelPanel == null ? tabPanel : topLevelPanel;
+        formTabs.add(new FormTab(tabPanel, rootPanel, tabContainer, formFactory));
+    }
+
+    private boolean isSelected(FormTab tab) {
+        return tab.topLevelPanel == tabs.getSelectedComponent()
+                && tab.tabContainer.getSelectedComponent() == tab.panel;
     }
 
     private void loadSelectedTab() {
         for (FormTab tab : formTabs) {
-            if (tab.panel == tabs.getSelectedComponent()) {
+            if (isSelected(tab)) {
                 boolean alreadyLoaded = tab.loaded;
                 loadTab(tab);
                 if (alreadyLoaded && tab.form instanceof UTDStokDarah) {
@@ -229,12 +418,17 @@ public class UTDRSMain extends JPanel {
 
     private static final class FormTab {
         private final JPanel panel;
+        private final JPanel topLevelPanel;
+        private final JTabbedPane tabContainer;
         private final Supplier<JDialog> formFactory;
         private JDialog form;
         private boolean loaded;
 
-        private FormTab(JPanel panel, Supplier<JDialog> formFactory) {
+        private FormTab(JPanel panel, JPanel topLevelPanel, JTabbedPane tabContainer,
+                Supplier<JDialog> formFactory) {
             this.panel = panel;
+            this.topLevelPanel = topLevelPanel;
+            this.tabContainer = tabContainer;
             this.formFactory = formFactory;
         }
     }
