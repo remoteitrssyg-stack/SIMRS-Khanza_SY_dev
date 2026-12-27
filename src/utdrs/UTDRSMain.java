@@ -5,6 +5,7 @@ import inventory.DlgCariPengambilanUTD;
 import ipsrs.IPSRSCariPengambilanPenunjangUTD;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -242,7 +243,7 @@ public class UTDRSMain extends JPanel {
         title.setForeground(new Color(42, 57, 68));
         heading.add(title, BorderLayout.NORTH);
         JLabel subtitle = new JLabel(
-                "Panduan permintaan darah, pengelolaan kantong, penyerahan, pengembalian, dan pencatatan.");
+                "Panduan permintaan darah, stok dan masa simpan, penyerahan, pengembalian, serta riwayat transaksi.");
         subtitle.setForeground(new Color(91, 108, 120));
         heading.add(subtitle, BorderLayout.CENTER);
         guide.add(heading, BorderLayout.NORTH);
@@ -345,15 +346,32 @@ public class UTDRSMain extends JPanel {
                 + "<p>Pilih rentang tanggal dan permintaan untuk meninjau status tiap kantong serta urutan perubahan proses. "
                 + "Riwayat mencatat waktu dan petugas, penyerahan sebagian beserta nomor kantong, pengembalian sisa booking dan "
                 + "alasannya, serta kejadian lain yang mengubah status. Gunakan detail dan cetak laporan untuk penelusuran "
-                + "transaksi; riwayat membantu audit dan tidak menghapus catatan penyerahan sebelumnya.</p>"
-                + "<h3>9. Menu Kelola Donor</h3>"
+                + "transaksi; riwayat membantu audit dan tidak menghapus catatan penyerahan sebelumnya. Tab Umum berisi "
+                + "daftar riwayat, sedangkan tab Data Transaksi menampilkan hasil lab dan SOAP/CPPT yang sudah ada setelah "
+                + "waktu penyerahan. Klik Muat Ulang Data untuk mengambil hasil lab atau CPPT terbaru. Pilih CPPT yang "
+                + "ingin disertakan, lalu klik Simpan Data Transaksi; Cetak Laporan juga menyimpan pilihan yang belum "
+                + "disimpan sebelum mencetak. CPPT hanya ditautkan dari catatan yang sudah ada, tidak membuat atau "
+                + "mengubah catatan baru. Pratinjau laporan telah diganti dengan tab Data Transaksi. Laporan Jasper "
+                + "memuat nomor telepon, alamat pasien, penanggung jawab, dan jenis pembayaran/penjamin. Untuk pasien BPJS, "
+                + "SEP rawat jalan atau rawat inap yang sesuai pada tanggal permintaan ditampilkan; jika belum terbit, "
+                + "laporan menandainya sebagai Belum terbit.</p>"
+                + "<h3>9. Input stok dan tanggal kedaluwarsa</h3>"
+                + "<p>Pilih komponen darah dan tanggal aftap. Tanggal kedaluwarsa dihitung otomatis dari nilai Lama (Hari) "
+                + "pada Data Komponen Darah; tanggal aftap dihitung sebagai hari pertama. Contoh: Fresh Plasma 5 hari "
+                + "berakhir 4 hari setelah aftap, sedangkan Packed Red Cell 30 hari berakhir 29 hari setelah aftap. "
+                + "Tanggal kedaluwarsa tidak diisi manual dan dihitung ulang saat komponen atau tanggal aftap berubah, "
+                + "serta sebelum stok disimpan atau diubah. Pastikan nilai Lama (Hari) komponen sudah benar.</p>"
+                + "<h3>10. Menu Kelola Donor</h3>"
                 + "<p>Donor Darah, Pendonor, Cekal Darah, dan Pemisahan Darah dikelompokkan dalam satu tab utama karena "
                 + "berkaitan dengan pengelolaan donor dan darah. Pilih subtab sesuai pekerjaan. Subtab hanya ditampilkan "
                 + "jika akun memiliki hak akses untuk menu tersebut.</p>"
-                + "<h3>10. Menu Kelola BHP</h3>"
+                + "<h3>11. Menu Kelola BHP</h3>"
                 + "<p>Pengambilan BHP Medis, BHP Medis Rusak, Pengambilan BHP Non Medis, dan BHP Non Medis Rusak "
                 + "dikelompokkan dalam satu tab utama. Pilih subtab sesuai jenis barang dan pekerjaan; setiap subtab tetap "
                 + "mengikuti hak akses akun.</p>"
+                + "<h3>12. Navigasi tab UTDRS</h3>"
+                + "<p>Gunakan tab untuk berpindah antarform di dalam UTDRS. Tombol Keluar pada form subtab tidak ditampilkan "
+                + "agar perpindahan tidak menutup konteks UTDRS; gunakan tombol Kembali pada halaman utama UTDRS untuk keluar.</p>"
                 + "</body></html>");
         instructions.setCaretPosition(0);
         JScrollPane scroll = new JScrollPane(instructions);
@@ -407,6 +425,7 @@ public class UTDRSMain extends JPanel {
         }
         JDialog form = tab.formFactory.get();
         Container formContent = form.getContentPane();
+        removeExitButtons(formContent);
         form.setContentPane(new JPanel());
         tab.panel.add(formContent, BorderLayout.CENTER);
         UTDRSTheme.apply(formContent);
@@ -414,6 +433,17 @@ public class UTDRSMain extends JPanel {
         tab.loaded = true;
         tab.panel.revalidate();
         tab.panel.repaint();
+    }
+
+    private void removeExitButtons(Container container) {
+        for (Component component : container.getComponents()) {
+            if (component instanceof JButton
+                    && "Keluar".equals(((JButton) component).getText())) {
+                container.remove(component);
+            } else if (component instanceof Container) {
+                removeExitButtons((Container) component);
+            }
+        }
     }
 
     private static final class FormTab {

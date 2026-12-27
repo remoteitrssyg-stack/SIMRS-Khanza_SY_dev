@@ -11,6 +11,7 @@ import java.awt.event.KeyEvent;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import javax.swing.JOptionPane;
@@ -35,12 +36,11 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
         super(parent, modal);
         initComponents();
 
-        tabModeKomponen=new DefaultTableModel(null,new String[]{"Kode","Nama Komponen","Lama(Hari)","Jasa Sarana","Paket BHP","KSO","Manajemen","Total","Pembatalan"}){
+        tabModeKomponen=new DefaultTableModel(null,new String[]{"Kode","Nama Komponen","Lama(Hari)","Jasa Sarana","Paket BHP","KSO","Manajemen","Total"}){
             @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
             Class[] types = new Class[]{
                 java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Double.class,
-                java.lang.Double.class, java.lang.Double.class, java.lang.Double.class, java.lang.Double.class,
-                java.lang.Double.class
+                java.lang.Double.class, java.lang.Double.class, java.lang.Double.class, java.lang.Double.class
             };
 
             @Override
@@ -53,7 +53,7 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
         tbKomponen.setPreferredScrollableViewportSize(new Dimension(800,800));
         tbKomponen.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
-        for (i = 0; i < 9; i++) {
+        for (i = 0; i < 8; i++) {
             TableColumn column = tbKomponen.getColumnModel().getColumn(i);
             if(i==0){
                 column.setPreferredWidth(70);
@@ -75,7 +75,6 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
         KSO.setDocument(new batasInput((byte)10).getOnlyAngka(KSO));  
         Manajemen.setDocument(new batasInput((byte)10).getOnlyAngka(Manajemen));  
         Total.setDocument(new batasInput((byte)10).getOnlyAngka(Total));  
-        Pembatalan.setDocument(new batasInput((byte)10).getOnlyAngka(Pembatalan));        
         TCari.setDocument(new batasInput((byte)100).getKata(TCari));    
         if(koneksiDB.CARICEPAT().equals("aktif")){
             TCari.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
@@ -150,8 +149,6 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
         label33 = new widget.Label();
         label27 = new widget.Label();
         Total = new widget.TextBox();
-        label20 = new widget.Label();
-        Pembatalan = new widget.TextBox();
         ChkInput = new widget.CekBox();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
@@ -526,23 +523,6 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
         FormInput.add(Total);
         Total.setBounds(358, 123, 95, 23);
 
-        label20.setText("Biaya Pembatalan : Rp");
-        label20.setName("label20"); // NOI18N
-        label20.setPreferredSize(new java.awt.Dimension(75, 23));
-        FormInput.add(label20);
-        label20.setBounds(380, 12, 130, 23);
-
-        Pembatalan.setText("0");
-        Pembatalan.setName("Pembatalan"); // NOI18N
-        Pembatalan.setPreferredSize(new java.awt.Dimension(207, 23));
-        Pembatalan.addKeyListener(new java.awt.event.KeyAdapter() {
-            public void keyPressed(java.awt.event.KeyEvent evt) {
-                PembatalanKeyPressed(evt);
-            }
-        });
-        FormInput.add(Pembatalan);
-        Pembatalan.setBounds(513, 12, 95, 23);
-
         PanelInput.add(FormInput, java.awt.BorderLayout.CENTER);
 
         ChkInput.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/143.png"))); // NOI18N
@@ -657,13 +637,11 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
             Valid.textKosong(JasaSarana,"Jasa Sarana");
         }else if(Total.getText().trim().equals("")){
             Valid.textKosong(Total,"Total");
-        }else if(Pembatalan.getText().trim().equals("")){
-            Valid.textKosong(Pembatalan,"Pembatalan");
         }else{
             if(Sequel.mengedittf("utd_komponen_darah","kode=?","kode=?,nama=?,lama=?,jasa_sarana=?,"+
-                   "paket_bhp=?,kso=?,manajemen=?,total=?,pembatalan=?",10,new String[]{
+                   "paket_bhp=?,kso=?,manajemen=?,total=?",9,new String[]{
                 Kode.getText(),Nama.getText(),Lama.getText(),JasaSarana.getText(),PaketBHP.getText(),
-                KSO.getText(),Manajemen.getText(),Total.getText(),Pembatalan.getText(),
+                KSO.getText(),Manajemen.getText(),Total.getText(),
                 tabModeKomponen.getValueAt(tbKomponen.getSelectedRow(),0).toString()
               })==true){
                 emptTeks();
@@ -696,7 +674,9 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
                 param.put("emailrs",akses.getemailrs());   
                 param.put("logo",Sequel.cariGambar("select setting.logo from setting")); 
             Valid.MyReportqry("rptKomponenDarah.jasper","report","::[ Data Komponen Darah ]::",
-                    "select * from utd_komponen_darah where kode like '%"+TCari.getText().trim()+"%' or nama like '%"+TCari.getText().trim()+"%' order by nama",param);            
+                    "select kode,nama,lama,jasa_sarana,paket_bhp,kso,manajemen,total "
+                    + "from utd_komponen_darah where kode like '%"+TCari.getText().trim()
+                    + "%' or nama like '%"+TCari.getText().trim()+"%' order by nama",param);
             this.setCursor(Cursor.getDefaultCursor());
         }        
 }//GEN-LAST:event_BtnPrintActionPerformed
@@ -749,24 +729,46 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
             Valid.textKosong(JasaSarana,"Jasa Sarana");
         }else if(Total.getText().trim().equals("")){
             Valid.textKosong(Total,"Total");
-        }else if(Pembatalan.getText().trim().equals("")){
-            Valid.textKosong(Pembatalan,"Pembatalan");
         }else{
-            if(Sequel.menyimpantf("utd_komponen_darah","?,?,?,?,?,?,?,?,?","Kode",9,new String[]{
-                Kode.getText(),Nama.getText(),Lama.getText(),JasaSarana.getText(),PaketBHP.getText(),
-                KSO.getText(),Manajemen.getText(),Total.getText(),Pembatalan.getText()
-              })==true){
+            if(simpanKomponenDarah()){
                 emptTeks();
                 tampil();
             }
         }
 }//GEN-LAST:event_BtnSimpanActionPerformed
 
+    private boolean simpanKomponenDarah() {
+        String sql = "insert into utd_komponen_darah "
+                + "(kode,nama,lama,jasa_sarana,paket_bhp,kso,manajemen,total) "
+                + "values (?,?,?,?,?,?,?,?)";
+        try (Connection connection = koneksiDB.condbTransaksi();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, Kode.getText());
+            statement.setString(2, Nama.getText());
+            statement.setString(3, Lama.getText());
+            statement.setString(4, JasaSarana.getText());
+            statement.setString(5, PaketBHP.getText());
+            statement.setString(6, KSO.getText());
+            statement.setString(7, Manajemen.getText());
+            statement.setString(8, Total.getText());
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Komponen darah tidak berhasil disimpan.");
+            }
+            return true;
+        } catch (SQLException failure) {
+            System.err.println("Gagal menyimpan komponen darah: " + failure);
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menyimpan komponen darah.\n" + failure.getMessage(),
+                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
     private void BtnSimpanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnSimpanKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_SPACE){
             BtnSimpanActionPerformed(null);
         }else{
-            Valid.pindah(evt,Pembatalan,BtnBatal);
+            Valid.pindah(evt,Manajemen,BtnBatal);
         }
 }//GEN-LAST:event_BtnSimpanKeyPressed
 
@@ -787,7 +789,7 @@ public class UTDKomponenDarah extends javax.swing.JDialog {
             isjml();
         }else if(evt.getKeyCode()==KeyEvent.VK_ENTER){
             isjml();
-            Pembatalan.requestFocus();
+            BtnSimpan.requestFocus();
         }else if(evt.getKeyCode()==KeyEvent.VK_PAGE_UP){
             isjml();
             KSO.requestFocus();
@@ -804,7 +806,7 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
 */
 
     private void KodeKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KodeKeyPressed
-        Valid.pindah(evt,Pembatalan,Lama,TCari);
+        Valid.pindah(evt,Lama,TCari);
     }//GEN-LAST:event_KodeKeyPressed
 
     private void KSOKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KSOKeyPressed
@@ -851,10 +853,6 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         // TODO add your handling code here:
     }//GEN-LAST:event_TotalKeyPressed
 
-    private void PembatalanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_PembatalanKeyPressed
-       Valid.pindah(evt,Manajemen,BtnSimpan);
-    }//GEN-LAST:event_PembatalanKeyPressed
-
     /**
     * @param args the command line arguments
     */
@@ -891,7 +889,6 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private widget.TextBox Nama;
     private widget.TextBox PaketBHP;
     private javax.swing.JPanel PanelInput;
-    private widget.TextBox Pembatalan;
     private widget.TextBox TCari;
     private widget.TextBox Total;
     private widget.InternalFrame internalFrame1;
@@ -900,7 +897,6 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private widget.Label label12;
     private widget.Label label18;
     private widget.Label label19;
-    private widget.Label label20;
     private widget.Label label26;
     private widget.Label label27;
     private widget.Label label29;
@@ -918,7 +914,8 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         Valid.tabelKosong(tabModeKomponen);
         try{
             ps=koneksi.prepareStatement(
-                "select * from utd_komponen_darah where kode like ? or nama like ? order by nama");
+                "select kode,nama,lama,jasa_sarana,paket_bhp,kso,manajemen,total "
+                + "from utd_komponen_darah where kode like ? or nama like ? order by nama");
             try {
                 ps.setString(1,"%"+TCari.getText().trim()+"%");
                 ps.setString(2,"%"+TCari.getText().trim()+"%");
@@ -927,7 +924,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     tabModeKomponen.addRow(new Object[]{
                         rs.getString(1),rs.getString(2),rs.getString(3),
                         rs.getDouble(4),rs.getDouble(5),rs.getDouble(6),
-                        rs.getDouble(7),rs.getDouble(8),rs.getDouble(9)
+                        rs.getDouble(7),rs.getDouble(8)
                     });
                 }
             } catch (Exception e) {
@@ -955,7 +952,6 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         KSO.setText("0");
         Manajemen.setText("0");
         Total.setText("0");
-        Pembatalan.setText("0");
         
         Kode.requestFocus();
     }
@@ -970,7 +966,6 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             KSO.setText(""+Math.round(Double.parseDouble(tabModeKomponen.getValueAt(tbKomponen.getSelectedRow(),5).toString())));
             Manajemen.setText(""+Math.round(Double.parseDouble(tabModeKomponen.getValueAt(tbKomponen.getSelectedRow(),6).toString())));
             Total.setText(""+Math.round(Double.parseDouble(tabModeKomponen.getValueAt(tbKomponen.getSelectedRow(),7).toString())));
-            Pembatalan.setText(""+Math.round(Double.parseDouble(tabModeKomponen.getValueAt(tbKomponen.getSelectedRow(),8).toString())));
         }
     }
 

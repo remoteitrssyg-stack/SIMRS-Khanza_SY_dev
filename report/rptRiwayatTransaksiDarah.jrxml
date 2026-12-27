@@ -29,10 +29,16 @@
     <parameter name="kontakrs" class="java.lang.String"/>
     <parameter name="emailrs" class="java.lang.String"/>
     <parameter name="logo" class="java.io.InputStream"/>
+    <parameter name="cppt_tindak_lanjut" class="java.lang.String"/>
     <field name="nomor_permintaan" class="java.lang.String"/>
     <field name="waktu_permintaan" class="java.lang.String"/>
     <field name="nama_pasien" class="java.lang.String"/>
     <field name="no_rm" class="java.lang.String"/>
+    <field name="no_telp" class="java.lang.String"/>
+    <field name="alamat_pasien" class="java.lang.String"/>
+    <field name="penanggung_jawab" class="java.lang.String"/>
+    <field name="jenis_penjamin" class="java.lang.String"/>
+    <field name="no_sep" class="java.lang.String"/>
     <field name="no_rawat" class="java.lang.String"/>
     <field name="jenis_rawat" class="java.lang.String"/>
     <field name="jenis_kelamin" class="java.lang.String"/>
@@ -43,12 +49,14 @@
     <field name="jumlah" class="java.lang.String"/>
     <field name="indikasi" class="java.lang.String"/>
     <field name="pengirim" class="java.lang.String"/>
+    <field name="id_pengirim" class="java.lang.String"/>
     <field name="detail_kantong" class="java.lang.String"/>
     <field name="hasil_lab" class="java.lang.String"/>
     <field name="waktu_verifikasi" class="java.lang.String"/>
     <field name="petugas_verifikasi" class="java.lang.String"/>
     <field name="waktu_penyerahan" class="java.lang.String"/>
     <field name="petugas_penyerahan" class="java.lang.String"/>
+    <field name="id_petugas_penyerahan" class="java.lang.String"/>
     <field name="status_saat_ini" class="java.lang.String"/>
     <field name="alasan_pembatalan" class="java.lang.String"/>
     <field name="riwayat_proses" class="java.lang.String"/>
@@ -125,7 +133,7 @@
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{waktu_permintaan}]]></textFieldExpression>
             </textField>
         </band>
-        <band height="117" splitType="Stretch">
+        <band height="155" splitType="Stretch">
             <staticText>
                 <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="9" isBold="true"/></textElement>
@@ -147,9 +155,19 @@
                 <text><![CDATA[Nomor RM]]></text>
             </staticText>
             <textField isBlankWhenNull="true">
-                <reportElement style="valueCell" x="130" y="41" width="425" height="19"/>
+                <reportElement style="valueCell" x="130" y="41" width="147" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{no_rm}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="labelCell" x="277" y="41" width="130" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[No. Telepon]]></text>
+            </staticText>
+            <textField isBlankWhenNull="true">
+                <reportElement style="valueCell" x="407" y="41" width="148" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{no_telp}]]></textFieldExpression>
             </textField>
             <staticText>
                 <reportElement style="labelCell" x="0" y="60" width="130" height="19"/>
@@ -157,39 +175,79 @@
                 <text><![CDATA[Nomor Rawat]]></text>
             </staticText>
             <textField isBlankWhenNull="true">
-                <reportElement style="valueCell" x="130" y="60" width="425" height="19"/>
+                <reportElement style="valueCell" x="130" y="60" width="147" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{no_rawat}]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement style="labelCell" x="0" y="79" width="130" height="19"/>
+                <reportElement style="labelCell" x="277" y="60" width="130" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
                 <text><![CDATA[Jenis Rawat]]></text>
             </staticText>
             <textField isBlankWhenNull="true">
-                <reportElement style="valueCell" x="130" y="79" width="425" height="19"/>
+                <reportElement style="valueCell" x="407" y="60" width="148" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{jenis_rawat}]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement style="labelCell" x="0" y="98" width="130" height="19"/>
+                <reportElement style="labelCell" x="0" y="79" width="130" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
                 <text><![CDATA[Jenis Kelamin]]></text>
             </staticText>
             <textField isBlankWhenNull="true">
-                <reportElement style="valueCell" x="130" y="98" width="147" height="19"/>
+                <reportElement style="valueCell" x="130" y="79" width="147" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{jenis_kelamin}]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement style="labelCell" x="277" y="98" width="130" height="19"/>
+                <reportElement style="labelCell" x="277" y="79" width="130" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
                 <text><![CDATA[Umur saat Permintaan]]></text>
             </staticText>
             <textField isBlankWhenNull="true">
-                <reportElement style="valueCell" x="407" y="98" width="148" height="19"/>
+                <reportElement style="valueCell" x="407" y="79" width="148" height="19"/>
                 <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{umur} + " tahun"]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="labelCell" x="0" y="98" width="130" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Alamat]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="130" y="98" width="425" height="19"/>
+                <textElement verticalAlignment="Top"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{alamat_pasien}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="labelCell" x="0" y="117" width="130" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Penanggung Jawab]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="130" y="117" width="425" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{penanggung_jawab}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="labelCell" x="0" y="136" width="120" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Penjamin/Pembayaran]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="120" y="136" width="155" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{jenis_penjamin}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="labelCell" x="275" y="136" width="100" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[No. SEP BPJS]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="375" y="136" width="180" height="19"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{no_sep}]]></textFieldExpression>
             </textField>
         </band>
         <band height="117" splitType="Stretch">
@@ -281,6 +339,18 @@
                 <reportElement style="valueCell" x="0" y="22" width="555" height="26"/>
                 <textElement verticalAlignment="Top"><font fontName="Tahoma" size="8"/></textElement>
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{hasil_lab}]]></textFieldExpression>
+            </textField>
+        </band>
+        <band height="52" splitType="Stretch">
+            <staticText>
+                <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="9" isBold="true"/></textElement>
+                <text><![CDATA[SOAP/CPPT TERKAIT (CATATAN YANG SUDAH ADA)]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="0" y="22" width="555" height="30"/>
+                <textElement verticalAlignment="Top"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$P{cppt_tindak_lanjut}]]></textFieldExpression>
             </textField>
         </band>
         <band height="98" splitType="Stretch">
@@ -380,4 +450,49 @@
             </textField>
         </band>
     </pageFooter>
+    <summary>
+        <band height="112" splitType="Prevent">
+            <staticText>
+                <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="9" isBold="true"/></textElement>
+                <text><![CDATA[TANDA TANGAN / QR CODE]]></text>
+            </staticText>
+            <staticText>
+                <reportElement style="labelCell" x="0" y="22" width="275" height="18"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Petugas/Dokter Peminta Darah]]></text>
+            </staticText>
+            <staticText>
+                <reportElement style="labelCell" x="280" y="22" width="275" height="18"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Petugas BDRS yang Menyerahkan]]></text>
+            </staticText>
+            <componentElement>
+                <reportElement x="110" y="44" width="55" height="55">
+                    <printWhenExpression><![CDATA[$F{id_pengirim} != null && !$F{id_pengirim}.trim().isEmpty()]]></printWhenExpression>
+                </reportElement>
+                <jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" errorCorrectionLevel="H">
+                    <jr:codeExpression><![CDATA[$F{id_pengirim}]]></jr:codeExpression>
+                </jr:QRCode>
+            </componentElement>
+            <componentElement>
+                <reportElement x="390" y="44" width="55" height="55">
+                    <printWhenExpression><![CDATA[$F{id_petugas_penyerahan} != null && !$F{id_petugas_penyerahan}.trim().isEmpty()]]></printWhenExpression>
+                </reportElement>
+                <jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" errorCorrectionLevel="H">
+                    <jr:codeExpression><![CDATA[$F{id_petugas_penyerahan}]]></jr:codeExpression>
+                </jr:QRCode>
+            </componentElement>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="100" width="275" height="12"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{pengirim}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="280" y="100" width="275" height="12"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{petugas_penyerahan}]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
 </jasperReport>
