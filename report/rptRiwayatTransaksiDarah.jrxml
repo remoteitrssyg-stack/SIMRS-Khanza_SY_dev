@@ -29,6 +29,7 @@
     <parameter name="kontakrs" class="java.lang.String"/>
     <parameter name="emailrs" class="java.lang.String"/>
     <parameter name="logo" class="java.io.InputStream"/>
+    <parameter name="cppt_tindak_lanjut" class="java.lang.String"/>
     <field name="nomor_permintaan" class="java.lang.String"/>
     <field name="waktu_permintaan" class="java.lang.String"/>
     <field name="nama_pasien" class="java.lang.String"/>
@@ -48,12 +49,14 @@
     <field name="jumlah" class="java.lang.String"/>
     <field name="indikasi" class="java.lang.String"/>
     <field name="pengirim" class="java.lang.String"/>
+    <field name="id_pengirim" class="java.lang.String"/>
     <field name="detail_kantong" class="java.lang.String"/>
     <field name="hasil_lab" class="java.lang.String"/>
     <field name="waktu_verifikasi" class="java.lang.String"/>
     <field name="petugas_verifikasi" class="java.lang.String"/>
     <field name="waktu_penyerahan" class="java.lang.String"/>
     <field name="petugas_penyerahan" class="java.lang.String"/>
+    <field name="id_petugas_penyerahan" class="java.lang.String"/>
     <field name="status_saat_ini" class="java.lang.String"/>
     <field name="alasan_pembatalan" class="java.lang.String"/>
     <field name="riwayat_proses" class="java.lang.String"/>
@@ -338,6 +341,18 @@
                 <textFieldExpression class="java.lang.String"><![CDATA[$F{hasil_lab}]]></textFieldExpression>
             </textField>
         </band>
+        <band height="52" splitType="Stretch">
+            <staticText>
+                <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="9" isBold="true"/></textElement>
+                <text><![CDATA[SOAP/CPPT TERKAIT (CATATAN YANG SUDAH ADA)]]></text>
+            </staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="valueCell" x="0" y="22" width="555" height="30"/>
+                <textElement verticalAlignment="Top"><font fontName="Tahoma" size="8"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$P{cppt_tindak_lanjut}]]></textFieldExpression>
+            </textField>
+        </band>
         <band height="98" splitType="Stretch">
             <staticText>
                 <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
@@ -435,4 +450,49 @@
             </textField>
         </band>
     </pageFooter>
+    <summary>
+        <band height="112" splitType="Prevent">
+            <staticText>
+                <reportElement style="sectionHeader" x="0" y="4" width="555" height="18"/>
+                <textElement verticalAlignment="Middle"><font fontName="Tahoma" size="9" isBold="true"/></textElement>
+                <text><![CDATA[TANDA TANGAN / QR CODE]]></text>
+            </staticText>
+            <staticText>
+                <reportElement style="labelCell" x="0" y="22" width="275" height="18"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Petugas/Dokter Peminta Darah]]></text>
+            </staticText>
+            <staticText>
+                <reportElement style="labelCell" x="280" y="22" width="275" height="18"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <text><![CDATA[Petugas BDRS yang Menyerahkan]]></text>
+            </staticText>
+            <componentElement>
+                <reportElement x="110" y="44" width="55" height="55">
+                    <printWhenExpression><![CDATA[$F{id_pengirim} != null && !$F{id_pengirim}.trim().isEmpty()]]></printWhenExpression>
+                </reportElement>
+                <jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" errorCorrectionLevel="H">
+                    <jr:codeExpression><![CDATA[$F{id_pengirim}]]></jr:codeExpression>
+                </jr:QRCode>
+            </componentElement>
+            <componentElement>
+                <reportElement x="390" y="44" width="55" height="55">
+                    <printWhenExpression><![CDATA[$F{id_petugas_penyerahan} != null && !$F{id_petugas_penyerahan}.trim().isEmpty()]]></printWhenExpression>
+                </reportElement>
+                <jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" errorCorrectionLevel="H">
+                    <jr:codeExpression><![CDATA[$F{id_petugas_penyerahan}]]></jr:codeExpression>
+                </jr:QRCode>
+            </componentElement>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="100" width="275" height="12"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{pengirim}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="280" y="100" width="275" height="12"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Tahoma" size="8" isBold="true"/></textElement>
+                <textFieldExpression class="java.lang.String"><![CDATA[$F{petugas_penyerahan}]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
 </jasperReport>

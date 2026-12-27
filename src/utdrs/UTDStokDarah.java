@@ -194,7 +194,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
         Object[] row = {
             "No.Kantung", "Komponen", "G.D.", "Rhesus", "Aftap", "Kadaluarsa",
             "Asal Darah", "Status", "Jasa Sarana", "Paket BHP",
-            "KSO", "Manajemen", "Biaya", "Pembatalan", "Kode Komponen",
+            "KSO", "Manajemen", "Biaya", "Kode Komponen",
             "Alasan Kerusakan"
         };
         return new DefaultTableModel(null, row) {
@@ -1148,7 +1148,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
 
         String query = "select s.no_kantong,k.nama as darah,s.golongan_darah,s.resus,"
                 + "s.tanggal_aftap,s.tanggal_kadaluarsa,s.asal_darah,s.status,"
-                + "k.jasa_sarana,k.paket_bhp,k.kso,k.manajemen,k.total,k.pembatalan,"
+                + "k.jasa_sarana,k.paket_bhp,k.kso,k.manajemen,k.total,"
                 + "s.kode_komponen,s.alasan_kerusakan "
                 + "from utd_stok_darah s join utd_komponen_darah k on k.kode=s.kode_komponen "
                 + "where " + statusFilter
@@ -1460,7 +1460,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
                     "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
                     "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen,"+
+                    "utd_komponen_darah.total,utd_stok_darah.kode_komponen,"+
                     "utd_stok_darah.alasan_kerusakan "+
                     "from utd_komponen_darah inner join utd_stok_darah "+
                     "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
@@ -1479,7 +1479,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "utd_stok_darah.asal_darah,utd_stok_darah.status,"+
                     "utd_komponen_darah.jasa_sarana,utd_komponen_darah.paket_bhp,"+
                     "utd_komponen_darah.kso,utd_komponen_darah.manajemen,"+
-                    "utd_komponen_darah.total,utd_komponen_darah.pembatalan,utd_stok_darah.kode_komponen,"+
+                    "utd_komponen_darah.total,utd_stok_darah.kode_komponen,"+
                     "utd_stok_darah.alasan_kerusakan "+
                     "from utd_komponen_darah inner join utd_stok_darah "+
                     "on utd_stok_darah.kode_komponen=utd_komponen_darah.kode "+
@@ -1511,8 +1511,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         rs.getString(4),rs.getString(5),rs.getString(6),
                         rs.getString(7),rs.getString(8),rs.getDouble(9),
                         rs.getDouble(10),rs.getDouble(11),rs.getDouble(12),
-                        rs.getDouble(13),rs.getDouble(14),rs.getString(15),
-                        rs.getString(16)
+                        rs.getDouble(13),rs.getString(14),rs.getString(15)
                     });
                 }
             } catch (SQLException e) {
@@ -1553,7 +1552,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         if(viewRow != -1){
             int row = tbDokter.convertRowIndexToModel(viewRow);
             NoKantong.setText(tabMode.getValueAt(row,0).toString());
-            KodeKomponen.setText(tabMode.getValueAt(row,14).toString());
+            KodeKomponen.setText(tabMode.getValueAt(row,13).toString());
             NamaKomponen.setText(tabMode.getValueAt(row,1).toString());
             GolonganDarah.setSelectedItem(tabMode.getValueAt(row,2).toString());
             Resus.setSelectedItem(tabMode.getValueAt(row,3).toString());
@@ -1562,7 +1561,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             Asal.setSelectedItem(tabMode.getValueAt(row,6).toString());
             String status = tabMode.getValueAt(row,7).toString();
             setDamageStatusOptions(status);
-            Object reason = tabMode.getValueAt(row,15);
+            Object reason = tabMode.getValueAt(row,14);
             AlasanKerusakan.setText(reason == null ? "" : reason.toString());
         }
     }

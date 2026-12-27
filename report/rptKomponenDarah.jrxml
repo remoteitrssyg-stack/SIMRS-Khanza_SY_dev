@@ -11,7 +11,7 @@
 	<parameter name="emailrs" class="java.lang.String"/>
 	<parameter name="logo" class="java.io.InputStream"/>
 	<queryString>
-		<![CDATA[select * from utd_komponen_darah]]>
+		<![CDATA[select kode,nama,lama,jasa_sarana,paket_bhp,kso,manajemen,total from utd_komponen_darah]]>
 	</queryString>
 	<field name="kode" class="java.lang.String">
 		<fieldDescription><![CDATA[]]></fieldDescription>
@@ -35,9 +35,6 @@
 		<fieldDescription><![CDATA[]]></fieldDescription>
 	</field>
 	<field name="total" class="java.lang.Double">
-		<fieldDescription><![CDATA[]]></fieldDescription>
-	</field>
-	<field name="pembatalan" class="java.lang.Double">
 		<fieldDescription><![CDATA[]]></fieldDescription>
 	</field>
 	<background>
@@ -98,16 +95,6 @@
 	<columnHeader>
 		<band height="18">
 			<staticText>
-				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="497" y="0" width="58" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
-				<box>
-					<pen lineWidth="0.5"/>
-				</box>
-				<textElement textAlignment="Right" verticalAlignment="Middle" lineSpacing="Single">
-					<font fontName="Tahoma" size="8"/>
-				</textElement>
-				<text><![CDATA[Pembatalan]]></text>
-			</staticText>
-			<staticText>
 				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="381" y="0" width="58" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
 				<box>
 					<pen lineWidth="0.5"/>
@@ -118,7 +105,7 @@
 				<text><![CDATA[Manajemen]]></text>
 			</staticText>
 			<staticText>
-				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="439" y="0" width="58" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
+				<reportElement stretchType="RelativeToBandHeight" mode="Opaque" x="439" y="0" width="116" height="18" forecolor="#000000" backcolor="#F0F0DC"/>
 				<box>
 					<pen lineWidth="0.5"/>
 				</box>
@@ -274,7 +261,7 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{manajemen}]]></textFieldExpression>
 			</textField>
 			<textField isStretchWithOverflow="true" pattern="#,##0" isBlankWhenNull="true">
-				<reportElement stretchType="RelativeToBandHeight" x="439" y="0" width="58" height="10"/>
+				<reportElement stretchType="RelativeToBandHeight" x="439" y="0" width="116" height="10"/>
 				<box>
 					<pen lineWidth="0.5"/>
 				</box>
@@ -282,16 +269,6 @@
 					<font fontName="Tahoma" size="8"/>
 				</textElement>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{total}]]></textFieldExpression>
-			</textField>
-			<textField isStretchWithOverflow="true" pattern="#,##0" isBlankWhenNull="true">
-				<reportElement stretchType="RelativeToBandHeight" x="497" y="0" width="58" height="10"/>
-				<box>
-					<pen lineWidth="0.5"/>
-				</box>
-				<textElement textAlignment="Right" lineSpacing="Single">
-					<font fontName="Tahoma" size="8"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{pembatalan}]]></textFieldExpression>
 			</textField>
 		</band>
 	</detail>

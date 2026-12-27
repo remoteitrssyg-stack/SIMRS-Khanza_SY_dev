@@ -59,3 +59,16 @@ CREATE TABLE IF NOT EXISTS `utd_permintaan_darah_riwayat` (
   KEY `id_permintaan` (`id_permintaan`),
   CONSTRAINT `utd_permintaan_darah_riwayat_ibfk_1` FOREIGN KEY (`id_permintaan`) REFERENCES `utd_permintaan_darah` (`id_permintaan`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+
+CREATE TABLE IF NOT EXISTS `utd_permintaan_darah_cppt` (
+  `id_permintaan` bigint(20) unsigned NOT NULL,
+  `sumber` enum('Ralan','Ranap') NOT NULL,
+  `tgl_perawatan` date NOT NULL,
+  `jam_rawat` time NOT NULL,
+  `nip_utd` varchar(20) NOT NULL,
+  `waktu_simpan` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_permintaan`,`sumber`,`tgl_perawatan`,`jam_rawat`),
+  KEY `tgl_perawatan_jam_rawat` (`tgl_perawatan`,`jam_rawat`),
+  CONSTRAINT `utd_permintaan_darah_cppt_ibfk_1`
+    FOREIGN KEY (`id_permintaan`) REFERENCES `utd_permintaan_darah` (`id_permintaan`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
