@@ -98,6 +98,7 @@
             <include name="SIMRS.bat"/>
             <include name="SIMRS.cmd"/>
             <include name="Buka_Port.bat"/>
+            <include name="BLUD.ico"/>
         </fileset>
     </copy>
 

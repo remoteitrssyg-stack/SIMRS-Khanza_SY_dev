@@ -17,7 +17,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -40,8 +39,6 @@ public class UTDStokDarah extends javax.swing.JDialog {
     private ResultSet rs;
     private UTDKomponenDarah komponen=new UTDKomponenDarah(null,true);
     private int i;
-    private Calendar cal;
-    private SimpleDateFormat sdf;
     private boolean expiredStatusUpdateErrorShown;
     private final widget.ComboBox CmbStatusDarah = new widget.ComboBox();
     private final widget.TextBox AlasanKerusakan = new widget.TextBox();
@@ -54,6 +51,12 @@ public class UTDStokDarah extends javax.swing.JDialog {
     public UTDStokDarah(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        Kadaluarsa.setEnabled(false);
+        Kadaluarsa.setToolTipText(
+                "Dihitung otomatis dari tanggal aftap dan lama hari komponen.");
+        Aftap.setDate(java.sql.Date.valueOf(
+                Valid.SetTgl(Aftap.getSelectedItem().toString())));
+        Aftap.addActionListener(event -> hitungTanggalKadaluarsa(false));
         panelCari.remove(jLabel14);
         panelCari.remove(CmbCrStatus);
         addDamageStatusControls();
@@ -103,11 +106,7 @@ public class UTDStokDarah extends javax.swing.JDialog {
                     NoKantong.setText(komponen.getTable().getValueAt(komponen.getTable().getSelectedRow(),0).toString()+NoKantong.getText());
                     NamaKomponen.setText(komponen.getTable().getValueAt(komponen.getTable().getSelectedRow(),1).toString());
                     KodeKomponen.requestFocus();
-                    cal = Calendar.getInstance();
-                    cal.setTime(Aftap.getDate());
-                    cal.add( Calendar.DATE,Integer.parseInt(komponen.getTable().getValueAt(komponen.getTable().getSelectedRow(),2).toString()));
-                    sdf = new SimpleDateFormat("yyyy-MM-dd");
-                    Valid.SetTgl(Kadaluarsa,sdf.format(cal.getTime()));
+                    hitungTanggalKadaluarsa(false);
                     NoKantong.requestFocus();
                 } 
             }
@@ -1022,6 +1021,9 @@ public class UTDStokDarah extends javax.swing.JDialog {
             Valid.textKosong(KodeKomponen,"Komponen");
             return;
         }
+        if (!hitungTanggalKadaluarsa(true)) {
+            return;
+        }
 
         int modelRow = tbDokter.convertRowIndexToModel(viewRow);
         String oldNoKantong = tabMode.getValueAt(modelRow, 0).toString();
@@ -1195,6 +1197,8 @@ public class UTDStokDarah extends javax.swing.JDialog {
             Valid.textKosong(NoKantong,"Nomor Kantong");
         }else if(KodeKomponen.getText().trim().equals("")||NamaKomponen.getText().trim().equals("")){
             Valid.textKosong(KodeKomponen,"Komponen");
+        }else if(!hitungTanggalKadaluarsa(true)){
+            return;
         }else{
             String status = CmbStatusDarah.getSelectedItem().toString();
             String reason = AlasanKerusakan.getText().trim();
@@ -1250,6 +1254,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private void KodeKomponenKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KodeKomponenKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_PAGE_DOWN){
             Sequel.cariIsi("select nama from utd_komponen_darah where kode=?",NamaKomponen,KodeKomponen.getText());
+            hitungTanggalKadaluarsa(false);
         }else if(evt.getKeyCode()==KeyEvent.VK_UP){
             btnKomponenActionPerformed(null);
         }else{
@@ -1270,11 +1275,11 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     }//GEN-LAST:event_GolonganDarahKeyPressed
 
     private void ResusKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_ResusKeyPressed
-        Valid.pindah(evt,Kadaluarsa,GolonganDarah);
+        Valid.pindah(evt,Aftap,GolonganDarah);
     }//GEN-LAST:event_ResusKeyPressed
 
     private void AftapKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_AftapKeyPressed
-        Valid.pindah(evt,KodeKomponen,Kadaluarsa);
+        Valid.pindah(evt,KodeKomponen,Resus);
     }//GEN-LAST:event_AftapKeyPressed
 
     private void KadaluarsaKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KadaluarsaKeyPressed
@@ -1537,6 +1542,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         KodeKomponen.setText("");
         NamaKomponen.setText("");
         NoKantong.setText("");
+        hitungTanggalKadaluarsa(false);
         setDamageStatusOptions("Ada");
         AlasanKerusakan.setText("");
         NoKantong.requestFocus();
@@ -1552,13 +1558,97 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             GolonganDarah.setSelectedItem(tabMode.getValueAt(row,2).toString());
             Resus.setSelectedItem(tabMode.getValueAt(row,3).toString());
             Valid.SetTgl(Aftap,tabMode.getValueAt(row,4).toString());
-            Valid.SetTgl(Kadaluarsa,tabMode.getValueAt(row,5).toString());
+            hitungTanggalKadaluarsa(false);
             Asal.setSelectedItem(tabMode.getValueAt(row,6).toString());
             String status = tabMode.getValueAt(row,7).toString();
             setDamageStatusOptions(status);
             Object reason = tabMode.getValueAt(row,15);
             AlasanKerusakan.setText(reason == null ? "" : reason.toString());
         }
+    }
+
+    private boolean hitungTanggalKadaluarsa(boolean tampilkanValidasi) {
+        String kodeKomponen = KodeKomponen.getText().trim();
+        Object tanggalTerpilih = Aftap.getSelectedItem();
+        if (kodeKomponen.isEmpty() || tanggalTerpilih == null) {
+            bersihkanTanggalKadaluarsa();
+            if (tampilkanValidasi) {
+                JOptionPane.showMessageDialog(this,
+                        "Pilih komponen dan tanggal aftap untuk menghitung tanggal kedaluwarsa.",
+                        "Data Belum Lengkap", JOptionPane.WARNING_MESSAGE);
+            }
+            return false;
+        }
+
+        Date tanggalAftap;
+        try {
+            tanggalAftap = java.sql.Date.valueOf(
+                    Valid.SetTgl(tanggalTerpilih.toString()));
+        } catch (IllegalArgumentException invalidDate) {
+            bersihkanTanggalKadaluarsa();
+            if (tampilkanValidasi) {
+                JOptionPane.showMessageDialog(this,
+                        "Format tanggal aftap tidak valid.",
+                        "Tanggal Aftap Tidak Valid", JOptionPane.WARNING_MESSAGE);
+            }
+            return false;
+        }
+
+        if (koneksi == null) {
+            bersihkanTanggalKadaluarsa();
+            JOptionPane.showMessageDialog(this, "Koneksi database tidak tersedia.",
+                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        try {
+            if (koneksi.isClosed()) {
+                bersihkanTanggalKadaluarsa();
+                JOptionPane.showMessageDialog(this, "Koneksi database tidak tersedia.",
+                        "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            try (PreparedStatement statement = koneksi.prepareStatement(
+                    "select lama from utd_komponen_darah where kode=?")) {
+                statement.setString(1, kodeKomponen);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        bersihkanTanggalKadaluarsa();
+                        if (tampilkanValidasi) {
+                            JOptionPane.showMessageDialog(this,
+                                    "Aturan lama hari komponen tidak ditemukan.",
+                                    "Data Komponen Tidak Valid", JOptionPane.WARNING_MESSAGE);
+                        }
+                        return false;
+                    }
+                    int lamaHari = result.getInt("lama");
+                    if (result.wasNull() || lamaHari < 0) {
+                        bersihkanTanggalKadaluarsa();
+                        if (tampilkanValidasi) {
+                            JOptionPane.showMessageDialog(this,
+                                    "Lama hari komponen belum diatur dengan benar.",
+                                    "Aturan Kedaluwarsa Tidak Valid", JOptionPane.WARNING_MESSAGE);
+                        }
+                        return false;
+                    }
+                    Calendar tanggalKadaluarsa = Calendar.getInstance();
+                    tanggalKadaluarsa.setTime(tanggalAftap);
+                    tanggalKadaluarsa.add(Calendar.DAY_OF_MONTH, Math.max(lamaHari - 1, 0));
+                    Kadaluarsa.setDate(tanggalKadaluarsa.getTime());
+                    return true;
+                }
+            }
+        } catch (SQLException failure) {
+            bersihkanTanggalKadaluarsa();
+            System.err.println("Gagal menghitung tanggal kedaluwarsa stok darah: " + failure);
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menghitung tanggal kedaluwarsa.\n" + failure.getMessage(),
+                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    private void bersihkanTanggalKadaluarsa() {
+        Kadaluarsa.getEditor().setItem("");
     }
 
     public JTable getTable(){

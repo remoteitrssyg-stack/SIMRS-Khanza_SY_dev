@@ -5,12 +5,16 @@ import fungsi.koneksiDB;
 import fungsi.sekuel;
 import fungsi.validasi;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -20,6 +24,8 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -30,12 +36,18 @@ import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.ImageIcon;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
+import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JRResultSetDataSource;
+import net.sf.jasperreports.engine.JasperFillManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.JasperReport;
+import net.sf.jasperreports.engine.util.JRLoader;
+import net.sf.jasperreports.swing.JRViewer;
 
 public class UTDRiwayatTransaksiDarah extends JDialog {
     private final validasi Valid = new validasi();
@@ -53,7 +65,7 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
         }
     };
     private final JTable table = new JTable(model);
-    private final JTextArea detailArea = new JTextArea();
+    private final JPanel reportPreview = new JPanel(new BorderLayout());
     private final widget.Tanggal dateFrom = new widget.Tanggal();
     private final widget.Tanggal dateTo = new widget.Tanggal();
     private final JTextField search = new JTextField(22);
@@ -99,16 +111,15 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
         for (int i = table.getColumnCount() - 1; i >= widths.length; i--) {
             table.removeColumn(table.getColumnModel().getColumn(i));
         }
-        detailArea.setEditable(false);
-        detailArea.setLineWrap(true);
-        detailArea.setWrapStyleWord(true);
-        detailArea.setText("Pilih permintaan untuk melihat detail transaksi.");
+        reportPreview.setBackground(new Color(238, 243, 248));
+        reportPreview.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        showPreviewMessage("Pilih transaksi untuk melihat pratinjau laporan.");
         printReport.setIcon(new ImageIcon(getClass().getResource("/picture/b_print.png")));
         popup.add(printReport);
         table.setComponentPopupMenu(popup);
         JSplitPane content = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
-                new JScrollPane(table), new JScrollPane(detailArea));
-        content.setResizeWeight(0.65);
+                new JScrollPane(table), reportPreview);
+        content.setResizeWeight(0.5);
         content.setOneTouchExpandable(true);
         add(content, BorderLayout.CENTER);
 
@@ -271,7 +282,7 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "or pengirim_petugas.nama like ? or pengirim_dokter.nm_dokter like ?) "
                 + "order by p.tgl_permintaan desc,p.id_permintaan desc";
         model.setRowCount(0);
-        detailArea.setText("Pilih permintaan untuk melihat detail transaksi.");
+        showPreviewMessage("Pilih transaksi untuk melihat pratinjau laporan.");
         try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
             statement.setString(1, startDate);
             statement.setString(2, endDate);
@@ -290,7 +301,7 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
             if (model.getRowCount() > 0) {
                 table.setRowSelectionInterval(0, 0);
             } else {
-                detailArea.setText("Tidak ada riwayat transaksi pada rentang tanggal ini.");
+                showPreviewMessage("Tidak ada riwayat transaksi pada rentang tanggal ini.");
             }
         } catch (SQLException failure) {
             JOptionPane.showMessageDialog(this, "Gagal memuat riwayat transaksi darah:\n"
@@ -301,78 +312,62 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
     private void tampilkanDetail() {
         int viewRow = table.getSelectedRow();
         if (viewRow < 0) {
-            detailArea.setText("Pilih permintaan untuk melihat detail transaksi.");
+            showPreviewMessage("Pilih transaksi untuk melihat pratinjau laporan.");
             return;
         }
         int row = table.convertRowIndexToModel(viewRow);
-        String detail = "DETAIL PASIEN\n"
-                + "Nama: " + value(row, 4) + " | No. RM: " + value(row, 3)
-                + " | Jenis kelamin: " + value(row, 13) + " | Umur saat permintaan: "
-                + value(row, 14) + " tahun\n"
-                + "No. Rawat: " + value(row, 2) + " | Jenis rawat: " + value(row, 5) + "\n\n"
-                + "PERMINTAAN DARAH\n"
-                + "Waktu permintaan: " + value(row, 1) + "\n"
-                + "Komponen: " + value(row, 6) + " | Golongan: " + value(row, 7)
-                + " | Rhesus: " + value(row, 8) + " | Jumlah: " + value(row, 9)
-                + " kantong\nIndikasi: " + value(row, 15) + "\n"
-                + "Detail kantong: " + value(row, 16) + "\n"
-                + "Hasil lab penunjang: " + value(row, 17) + "\n\n"
-                + "PROSES\n"
-                + "Status saat ini: " + value(row, 10) + "\n"
-                + "Waktu verifikasi: " + value(row, 11) + "\n"
-                + "Petugas/dokter verifikasi: " + value(row, 20) + "\n"
-                + "Waktu penyerahan: " + value(row, 12) + "\n"
-                + "Petugas/dokter penyerahan: " + value(row, 21) + "\n"
-                + "Alasan pembatalan: "
-                + ("Dibatalkan".equals(value(row, 10)) ? value(row, 18) : "-") + "\n"
-                + "Petugas/dokter pengirim: " + value(row, 19);
-        try {
-            long requestId = Long.parseLong(value(row, 0));
-            detail += "\n\nRIWAYAT PROSES\n" + loadProcessHistory(requestId);
-        } catch (NumberFormatException failure) {
-            detail += "\n\nRIWAYAT PROSES\nID permintaan tidak valid.";
-        } catch (SQLException failure) {
-            JOptionPane.showMessageDialog(this,
-                    "Gagal memuat riwayat proses:\n" + failure.getMessage(),
-                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
-            detail += "\n\nRIWAYAT PROSES\nGagal dimuat.";
+        Object requestId = model.getValueAt(row, 0);
+        if (!(requestId instanceof Number)) {
+            showPreviewMessage("ID permintaan tidak valid; pratinjau laporan tidak dapat dimuat.");
+            JOptionPane.showMessageDialog(this, "ID permintaan tidak valid.",
+                    "Kesalahan Data", JOptionPane.ERROR_MESSAGE);
+            return;
         }
-        detailArea.setText(detail);
-        detailArea.setCaretPosition(0);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            JasperPrint report = loadReportPreview(((Number) requestId).longValue());
+            if (report.getPages().isEmpty()) {
+                showPreviewMessage("Laporan tidak memiliki halaman untuk ditampilkan.");
+            } else {
+                reportPreview.removeAll();
+                reportPreview.add(new JRViewer(report), BorderLayout.CENTER);
+                reportPreview.revalidate();
+                reportPreview.repaint();
+            }
+        } catch (JRException | IOException | SQLException failure) {
+            showPreviewMessage("Pratinjau laporan gagal dimuat.");
+            JOptionPane.showMessageDialog(this,
+                    "Gagal memuat pratinjau laporan:\n" + failure.getMessage(),
+                    "Kesalahan Laporan", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
     }
 
-    private String loadProcessHistory(long requestId) throws SQLException {
-        StringBuilder history = new StringBuilder();
-        String sql = "select date_format(h.waktu,'%d-%m-%Y %H:%i:%s'),"
-                + "ifnull(h.status_sebelumnya,'-'),h.status_baru,"
-                + "coalesce(nullif(petugas.nama,''),nullif(dokter.nm_dokter,''),h.nip_utd,'-'),"
-                + "ifnull(nullif(trim(h.catatan),''),'-') "
-                + "from utd_permintaan_darah_riwayat h "
-                + "left join petugas on petugas.nip=h.nip_utd "
-                + "left join dokter on dokter.kd_dokter=h.nip_utd "
-                + "where h.id_permintaan=? order by h.waktu,h.id_riwayat";
-        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
-            statement.setLong(1, requestId);
+    private void showPreviewMessage(String message) {
+        reportPreview.removeAll();
+        JLabel label = new JLabel(message, SwingConstants.CENTER);
+        label.setForeground(new Color(75, 90, 102));
+        reportPreview.add(label, BorderLayout.CENTER);
+        reportPreview.revalidate();
+        reportPreview.repaint();
+    }
+
+    private JasperPrint loadReportPreview(long requestId)
+            throws JRException, IOException, SQLException {
+        File reportFile = new File("report", "rptRiwayatTransaksiDarah.jasper");
+        if (!reportFile.isFile()) {
+            throw new FileNotFoundException(
+                    "File laporan tidak ditemukan: " + reportFile.getAbsolutePath());
+        }
+        JasperReport template = (JasperReport) JRLoader.loadObject(reportFile);
+        try (PreparedStatement statement
+                = getConnection().prepareStatement(buildReportQuery(requestId))) {
             try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    if (history.length() > 0) {
-                        history.append('\n');
-                    }
-                    history.append(result.getString(1)).append(" | ")
-                            .append(result.getString(2)).append(" -> ")
-                            .append(result.getString(3)).append(" | ")
-                            .append(result.getString(4)).append("\n  Catatan: ")
-                            .append(result.getString(5));
-                }
+                return JasperFillManager.fillReport(template, reportParameters(),
+                        new JRResultSetDataSource(result));
             }
         }
-        return history.length() == 0
-                ? "Belum ada riwayat proses." : history.toString();
-    }
-
-    private String value(int row, int column) {
-        Object value = model.getValueAt(row, column);
-        return value == null || value.toString().trim().isEmpty() ? "-" : value.toString();
     }
 
     private void cetakLaporan() {
@@ -384,6 +379,18 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
         }
         int modelRow = table.convertRowIndexToModel(viewRow);
         long requestId = ((Number) model.getValueAt(modelRow, 0)).longValue();
+
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try {
+            Valid.MyReportqry("rptRiwayatTransaksiDarah.jasper", "report",
+                    "::[ Laporan Riwayat Permintaan Darah ]::",
+                    buildReportQuery(requestId), reportParameters());
+        } finally {
+            setCursor(Cursor.getDefaultCursor());
+        }
+    }
+
+    private Map<String, Object> reportParameters() {
         Map<String, Object> parameter = new HashMap<>();
         parameter.put("namars", akses.getnamars());
         parameter.put("alamatrs", akses.getalamatrs());
@@ -392,22 +399,28 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
         parameter.put("kontakrs", akses.getkontakrs());
         parameter.put("emailrs", akses.getemailrs());
         parameter.put("logo", Sequel.cariGambar("select setting.logo from setting"));
-
-        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        try {
-            Valid.MyReportqry("rptRiwayatTransaksiDarah.jasper", "report",
-                    "::[ Laporan Riwayat Permintaan Darah ]::",
-                    buildReportQuery(requestId), parameter);
-        } finally {
-            setCursor(Cursor.getDefaultCursor());
-        }
+        return parameter;
     }
 
     private String buildReportQuery(long requestId) {
         return "select cast(p.id_permintaan as char) as nomor_permintaan,"
                 + "date_format(p.tgl_permintaan,'%d-%m-%Y %H:%i:%s') as waktu_permintaan,"
                 + "ifnull(ps.nm_pasien,'-') as nama_pasien,"
-                + "ifnull(r.no_rkm_medis,'-') as no_rm,p.no_rawat,"
+                + "ifnull(r.no_rkm_medis,'-') as no_rm,"
+                + "coalesce(nullif(trim(ps.no_tlp),''),'-') as no_telp,"
+                + "coalesce(nullif(trim(ps.alamat),''),'-') as alamat_pasien,"
+                + "coalesce(nullif(trim(r.p_jawab),''),'-') as penanggung_jawab,"
+                + "coalesce(nullif(trim(pj.png_jawab),''),'-') as jenis_penjamin,"
+                + "case when r.kd_pj='BPJ' or exists(select 1 from password_asuransi pa "
+                + "where pa.kd_pj=r.kd_pj) then coalesce((select bs.no_sep "
+                + "from bridging_sep bs where bs.no_rawat=p.no_rawat "
+                + "and bs.jnspelayanan=case when r.status_lanjut='Ranap' then '1' "
+                + "when r.status_lanjut='Ralan' then '2' else '' end "
+                + "and bs.tglsep<=date(p.tgl_permintaan) "
+                + "and ifnull(trim(bs.no_sep),'')<>'' "
+                + "order by bs.tglsep desc,bs.no_sep desc limit 1),"
+                + "'Belum terbit') else '-' end as no_sep,"
+                + "p.no_rawat,"
                 + "case when r.status_lanjut='Ranap' then 'Rawat Inap' "
                 + "when r.status_lanjut='Ralan' then 'Rawat Jalan' else 'Tidak diketahui' end "
                 + "as jenis_rawat,ifnull(ps.jk,'-') as jenis_kelamin,"
@@ -505,6 +518,7 @@ public class UTDRiwayatTransaksiDarah extends JDialog {
                 + "from utd_permintaan_darah p "
                 + "left join reg_periksa r on r.no_rawat=p.no_rawat "
                 + "left join pasien ps on ps.no_rkm_medis=r.no_rkm_medis "
+                + "left join penjab pj on pj.kd_pj=r.kd_pj "
                 + "left join utd_komponen_darah k on k.kode=p.kode_komponen "
                 + "left join petugas pengirim_petugas on pengirim_petugas.nip=p.nip_perawat "
                 + "left join dokter pengirim_dokter on pengirim_dokter.kd_dokter=p.nip_perawat "
