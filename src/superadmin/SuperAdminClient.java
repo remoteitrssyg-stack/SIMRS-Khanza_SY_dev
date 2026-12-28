@@ -24,11 +24,11 @@ import javax.swing.Timer;
 /**
  * Klien pemantau Super Administrator.
  *
- * Tiap instansi SIMRS yang sedang login akan:
- *  - menulis identitas PC (nama, IP) + user aktif ke tabel rsudsy_super_admin (heartbeat),
+ * Tiap instansi SIMRS yang berjalan akan:
+ *  - menulis identitas PC (nama, IP) + user SIMRS bila sudah login ke tabel rsudsy_super_admin (heartbeat),
  *  - membaca perintah administrasi dan notifikasi yang ditujukan untuk instance ini.
  *
- * Dipakai oleh frmUtama saat sesi login mulai/berakhir.
+ * Dipakai oleh frmUtama sejak aplikasi dibuka hingga proses berakhir.
  */
 public final class SuperAdminClient {
     private static final int INTERVAL_MILLIS = 5000;
@@ -52,9 +52,11 @@ public final class SuperAdminClient {
     private String prosesor = "";
     private volatile boolean spesifikasiSiap;
     private volatile String username = "";
+    private volatile long usernameVersion;
     private volatile boolean aktif;
     private volatile Runnable aksiLogout;
     private boolean baselinePesanDimuat;
+    private long usernameBaselineVersion = -1;
     private long pesanTerakhir;
 
     /**
@@ -98,7 +100,7 @@ public final class SuperAdminClient {
         }
     }
 
-    /** Mulai heartbeat untuk user yang baru login. */
+    /** Mulai heartbeat perangkat dan user bila sesi SIMRS sudah tersedia. */
     public void start(String user) {
         this.username = user == null ? "" : user;
         this.userWindows = System.getProperty("user.name", "");
@@ -109,6 +111,17 @@ public final class SuperAdminClient {
         pesanTerakhir = 0;
         aktif = true;
         timer.start();
+        siklus();
+    }
+
+    /** Memperbarui identitas SIMRS tanpa menghentikan heartbeat perangkat. */
+    public synchronized void setUsername(String user) {
+        String usernameBaru = user == null ? "" : user;
+        if (usernameBaru.equals(username)) {
+            return;
+        }
+        username = usernameBaru;
+        usernameVersion++;
         siklus();
     }
 
@@ -230,11 +243,17 @@ public final class SuperAdminClient {
     }
 
     private void siklus() {
-        if (!aktif || worker != null || username.isEmpty()) {
+        if (!aktif || worker != null) {
             return;
         }
         worker = new SwingWorker<Void, Void>() {
             @Override protected Void doInBackground() {
+                String userAktif;
+                long versiUsername;
+                synchronized (SuperAdminClient.this) {
+                    userAktif = username;
+                    versiUsername = usernameVersion;
+                }
                 if (!spesifikasiSiap) {
                     bacaSpesifikasi();
                     spesifikasiSiap = true;
@@ -257,7 +276,7 @@ public final class SuperAdminClient {
                         q.setString(3, namaPc);
                         q.setString(4, alamatIp);
                         q.setString(5, userWindows);
-                        q.setString(6, username);
+                        q.setString(6, userAktif);
                         q.setString(7, versi);
                         q.setString(8, osWindows);
                         q.setString(9, ram);
@@ -266,10 +285,17 @@ public final class SuperAdminClient {
                         q.setInt(12, LayarBroadcaster.getPort());
                         q.executeUpdate();
                     }
-                    try {
-                        muatPesanSistem(c, pesanDiterima);
-                    } catch (Exception exception) {
-                        System.err.println("Gagal memeriksa notifikasi sistem: " + exception.getMessage());
+                    if (versiUsername != usernameBaselineVersion) {
+                        usernameBaselineVersion = versiUsername;
+                        baselinePesanDimuat = false;
+                        pesanTerakhir = 0;
+                    }
+                    if (!userAktif.isEmpty()) {
+                        try {
+                            muatPesanSistem(c, pesanDiterima);
+                        } catch (Exception exception) {
+                            System.err.println("Gagal memeriksa notifikasi sistem: " + exception.getMessage());
+                        }
                     }
                     try (PreparedStatement q = c.prepareStatement(
                             "select perintah from rsudsy_super_admin where kode_klien=?")) {
@@ -296,7 +322,11 @@ public final class SuperAdminClient {
                     System.err.println("Gagal memperbarui heartbeat Super Admin: " + exception.getMessage());
                 }
                 for (String[] pesan : pesanDiterima) {
-                    SwingUtilities.invokeLater(() -> tampilkanPesanSistem(pesan[0], pesan[1]));
+                    SwingUtilities.invokeLater(() -> {
+                        if (versiUsername == usernameVersion && userAktif.equals(username)) {
+                            tampilkanPesanSistem(pesan[0], pesan[1]);
+                        }
+                    });
                 }
                 if ("RESTART".equals(perintah)) {
                     SwingUtilities.invokeLater(SuperAdminClient::restartAplikasi);

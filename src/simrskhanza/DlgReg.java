@@ -501,6 +501,28 @@ public final class DlgReg extends javax.swing.JDialog {
         TNoReg.setDocument(new batasInput((byte)8).getKata(TNoReg));
         TNoRw.setDocument(new batasInput((byte)17).getKata(TNoRw));
         TNoRM.setDocument(new batasInput((byte)15).getKata(TNoRM));
+        TNoRM.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void updateNomorRegistrasi() {
+                if(Kd2.getText().equals("")&&!TNoRM.getText().trim().equals("")){
+                    isNumber();
+                }
+            }
+
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateNomorRegistrasi();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateNomorRegistrasi();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateNomorRegistrasi();
+            }
+        });
         AsalRujukan.setDocument(new batasInput((byte)60).getKata(AsalRujukan));
         KdDokter.setDocument(new batasInput((byte)20).getKata(KdDokter));
         kdpnj.setDocument(new batasInput((byte)3).getKata(kdpnj));
@@ -548,17 +570,14 @@ public final class DlgReg extends javax.swing.JDialog {
                     if(pasien.getTable().getSelectedRow()!= -1){  
                         TNoRM.setText(pasien.getTable().getValueAt(pasien.getTable().getSelectedRow(),1).toString());
                         isPas();
-                        isNumber();                                                    
                     }  
                     if(pasien.getTable2().getSelectedRow()!= -1){  
                         TNoRM.setText(pasien.getTable2().getValueAt(pasien.getTable2().getSelectedRow(),1).toString());
                         isPas();
-                        isNumber();                                                    
                     }  
                     if(pasien.getTable3().getSelectedRow()!= -1){  
                         TNoRM.setText(pasien.getTable3().getValueAt(pasien.getTable3().getSelectedRow(),1).toString());
                         isPas();
-                        isNumber();                                                    
                     }  
                     TNoRM.requestFocus();
                 }
@@ -7059,6 +7078,7 @@ public final class DlgReg extends javax.swing.JDialog {
 }//GEN-LAST:event_TAlmtKeyPressed
 
     private void BtnPasienActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPasienActionPerformed
+        BtnBatalActionPerformed(null);
         akses.setform("DlgReg");
         pasien.emptTeks();
         pasien.isCek();
@@ -7120,12 +7140,17 @@ public final class DlgReg extends javax.swing.JDialog {
     private void BtnBatalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnBatalActionPerformed
         ChkInput.setSelected(true);
         isForm(); 
+        kdpoli.setText("");
+        TPoli.setText("");
+        KdDokter.setText("");
+        TDokter.setText("");
+        TBiaya.setText("0");
         emptTeks();        
 }//GEN-LAST:event_BtnBatalActionPerformed
 
     private void BtnBatalKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_BtnBatalKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_SPACE){
-            emptTeks();
+            BtnBatalActionPerformed(null);
         }else{Valid.pindah(evt, BtnSimpan, BtnHapus);}
 }//GEN-LAST:event_BtnBatalKeyPressed
 
@@ -15608,7 +15633,10 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
                 }
             }
             isCekPasien();
-        }        
+        }
+        if(Kd2.getText().equals("")&&!TNoRM.getText().trim().equals("")){
+            isNumber();
+        }
     }
     
     private void isCekPasien(){
@@ -15653,16 +15681,20 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
                     }
                     
                     TPasien.setText(rs.getString("nm_pasien")+" ("+umur+" "+sttsumur+")");
-                    switch (rs.getString("daftar")) {
-                        case "Baru":
-                            Sequel.cariIsi("select poliklinik.registrasi from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
-                            break;
-                        case "Lama":
-                            Sequel.cariIsi("select poliklinik.registrasilama from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
-                            break;
-                        default:
-                            Sequel.cariIsi("select poliklinik.registrasi from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
-                            break;
+                    if(kdpoli.getText().trim().equals("")){
+                        TBiaya.setText("0");
+                    }else{
+                        switch (rs.getString("daftar")) {
+                            case "Baru":
+                                Sequel.cariIsi("select poliklinik.registrasi from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
+                                break;
+                            case "Lama":
+                                Sequel.cariIsi("select poliklinik.registrasilama from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
+                                break;
+                            default:
+                                Sequel.cariIsi("select poliklinik.registrasi from poliklinik where poliklinik.kd_poli=?",TBiaya,kdpoli.getText());
+                                break;
+                        }
                     }
                 }
             } catch (Exception ex) {
@@ -16087,22 +16119,34 @@ private void MnSudahTerbitSEPActionPerformed(java.awt.event.ActionEvent evt) {
             status="Lama";
         }
         
-        if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())>0){
-            JOptionPane.showMessageDialog(null,"No.Rawat "+TNoRw.getText()+" sudah terdaftar, silahkan simpan ulang..!!");
+        String[] dataRegistrasi = new String[]{
+            TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
+            KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
+            TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status
+        };
+        for(int percobaan=0;percobaan<5;percobaan++){
+            dataRegistrasi[0]=TNoReg.getText();
+            dataRegistrasi[1]=TNoRw.getText();
+            if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())>0){
+                Kd2.setText("");
+                isNumber();
+                continue;
+            }
+            if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,dataRegistrasi)){
+                ceksukses=true;
+                break;
+            }
+            if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())==0){
+                break;
+            }
+            Kd2.setText("");
             isNumber();
+        }
+        if(ceksukses==false){
+            TNoRM.requestFocus();
+            JOptionPane.showMessageDialog(null,"Maaf, gagal menyimpan data registrasi. Nomor rawat sudah digunakan atau terjadi kesalahan, silahkan coba kembali..!!");
             return;
         }
-        Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,
-                new String[]{TNoReg.getText(),TNoRw.getText(),Valid.SetTgl(DTPReg.getSelectedItem()+""),CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem(),
-                KdDokter.getText(),TNoRM.getText(),kdpoli.getText(),TPngJwb.getText(),TAlmt.getText(),THbngn.getText(),TBiaya.getText(),"Belum",
-                TStatus.getText(),"Ralan",kdpnj.getText(),umur,sttsumur,"Belum Bayar",status});
-        if(Sequel.cariInteger("select count(*) from reg_periksa where no_rawat=?",TNoRw.getText())>0){
-            ceksukses=true;
-        }else{
-            isNumber();
-            TNoRM.requestFocus();
-            JOptionPane.showMessageDialog(null,"Maaf, gagal menyimpan data registrasi, silahkan coba simpan ulang..!!");
-        } 
         
         if(ceksukses==true){
             UpdateUmur(); 

@@ -864,6 +864,9 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
             String kode = String.valueOf(tabMode.getValueAt(baris, KOLOM_KODE));
             String nama = String.valueOf(tabMode.getValueAt(baris, KOLOM_NAMA));
             String user = String.valueOf(tabMode.getValueAt(baris, KOLOM_USER));
+            if ("Belum login".equalsIgnoreCase(user.trim())) {
+                continue;
+            }
             String ip = String.valueOf(tabMode.getValueAt(baris, KOLOM_IP));
             String label = nama + " - " + user + " (" + ip + ")";
             PenerimaPesan penerima = new PenerimaPesan(kode, label);
@@ -897,10 +900,12 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
         String sql = penerima.kodeKlien == null
                 ? "insert into rsudsy_super_admin_pesan (kode_klien,pengirim,pesan) "
                   + "select kode_klien,?,? from rsudsy_super_admin "
-                  + "where waktu_aktif >= timestampadd(second,-90,current_timestamp)"
+                  + "where waktu_aktif >= timestampadd(second,-90,current_timestamp) "
+                  + "and username is not null and trim(username)<>''"
                 : "insert into rsudsy_super_admin_pesan (kode_klien,pengirim,pesan) "
                   + "select kode_klien,?,? from rsudsy_super_admin "
-                  + "where kode_klien=? and waktu_aktif >= timestampadd(second,-90,current_timestamp)";
+                  + "where kode_klien=? and waktu_aktif >= timestampadd(second,-90,current_timestamp) "
+                  + "and username is not null and trim(username)<>''";
         try {
             pastikanTabelPesan();
             try (PreparedStatement hapusLama = koneksi.prepareStatement(
@@ -1369,8 +1374,8 @@ public class DlgSuperAdmin extends javax.swing.JDialog {
               + "max(s.nama_pc) as nama_pc,max(d.nama_device) as nama_device,"
               + "max(s.alamat_ip) as alamat_ip,"
               + "max(s.user_windows) as user_windows,"
-              + "max(s.username) as user_simrs,"
-              + "max(coalesce(nullif(trim(p.nama),''),s.username)) as nama_lengkap,"
+              + "max(coalesce(nullif(trim(s.username),''),'Belum login')) as user_simrs,"
+              + "max(coalesce(nullif(trim(p.nama),''),nullif(trim(s.username),''),'Belum login')) as nama_lengkap,"
               + "max(s.versi) as versi,max(s.waktu_aktif) as waktu_aktif "
               + "from rsudsy_super_admin s "
               + "left join rsudsy_super_admin_device d on d.device_id=coalesce(s.device_id,s.kode_klien) "

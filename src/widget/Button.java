@@ -10,7 +10,6 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JButton;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 
 /**
  * Kelas Button yang disesuaikan tanpa efek glass dan dengan sudut melengkung.
@@ -27,7 +26,6 @@ public class Button extends JButton {
     public Button() {
         super();
         setDefaults();
-        applySystemLookAndFeel();
         addMouseEffects();  // Menambahkan efek hover pada tombol
     }
 
@@ -47,21 +45,6 @@ public class Button extends JButton {
         setBorderPainted(false); // Menghilangkan border default tombol
         setContentAreaFilled(false); // Kami akan mengisi area sendiri
         setOpaque(false); // Agar latar belakang digambar sendiri
-    }
-
-    /**
-     * Method untuk mengatur tampilan sesuai dengan sistem operasi.
-     */
-    private void applySystemLookAndFeel() {
-        try {
-            // Mengatur Look and Feel agar sesuai dengan sistem operasi
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException e) {
-            e.printStackTrace();
-        }
-
-        // Memastikan tampilan tombol sesuai dengan Look and Feel yang baru
-        updateUI();
     }
 
     /**

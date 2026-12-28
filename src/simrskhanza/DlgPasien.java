@@ -4384,12 +4384,11 @@ public class DlgPasien extends javax.swing.JDialog {
         internalFrame4.setLayout(new java.awt.BorderLayout(1, 1));
 
         Scroll.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255)));
-        Scroll.setComponentPopupMenu(jPopupMenu1);
         Scroll.setName("Scroll"); // NOI18N
         Scroll.setOpaque(true);
 
         tbPasien.setToolTipText("Silahkan klik untuk memilih data yang mau diedit ataupun dihapus");
-        tbPasien.setComponentPopupMenu(jPopupMenu1);
+        tbPasien.setRowPopupMenu(jPopupMenu1, this::getData);
         tbPasien.setName("tbPasien"); // NOI18N
         tbPasien.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
@@ -4416,12 +4415,11 @@ public class DlgPasien extends javax.swing.JDialog {
         internalFrame5.setLayout(new java.awt.BorderLayout(1, 1));
 
         Scroll2.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255)));
-        Scroll2.setComponentPopupMenu(jPopupMenu1);
         Scroll2.setName("Scroll2"); // NOI18N
         Scroll2.setOpaque(true);
 
         tbPasien2.setToolTipText("Silahkan klik untuk memilih data yang mau diedit ataupun dihapus");
-        tbPasien2.setComponentPopupMenu(jPopupMenu1);
+        tbPasien2.setRowPopupMenu(jPopupMenu1, this::getDataTni);
         tbPasien2.setName("tbPasien2"); // NOI18N
         tbPasien2.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
@@ -4448,12 +4446,11 @@ public class DlgPasien extends javax.swing.JDialog {
         internalFrame6.setLayout(new java.awt.BorderLayout(1, 1));
 
         Scroll3.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255)));
-        Scroll3.setComponentPopupMenu(jPopupMenu1);
         Scroll3.setName("Scroll3"); // NOI18N
         Scroll3.setOpaque(true);
 
         tbPasien3.setToolTipText("Silahkan klik untuk memilih data yang mau diedit ataupun dihapus");
-        tbPasien3.setComponentPopupMenu(jPopupMenu1);
+        tbPasien3.setRowPopupMenu(jPopupMenu1, this::getDataPolri);
         tbPasien3.setName("tbPasien3"); // NOI18N
         tbPasien3.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
@@ -4573,7 +4570,6 @@ public class DlgPasien extends javax.swing.JDialog {
         FormPhoto.add(FormPass2, java.awt.BorderLayout.PAGE_END);
 
         Scroll4.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255)));
-        Scroll4.setComponentPopupMenu(jPopupMenu1);
         Scroll4.setName("Scroll4"); // NOI18N
         Scroll4.setOpaque(true);
         Scroll4.setPreferredSize(new java.awt.Dimension(200, 200));
@@ -4630,6 +4626,9 @@ public class DlgPasien extends javax.swing.JDialog {
 
 private void tbPasienMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tbPasienMouseClicked
         if(tabMode.getRowCount()!=0){
+            if (widget.Table.isPopupMouseClick(evt)) {
+                return;
+            }
             try {
                 getData();
             } catch (java.lang.NullPointerException e) {
@@ -7930,6 +7929,9 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
 
     private void tbPasien2MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tbPasien2MouseClicked
         if(tabMode2.getRowCount()!=0){
+            if (widget.Table.isPopupMouseClick(evt)) {
+                return;
+            }
             try {
                 getDataTni();
             } catch (java.lang.NullPointerException e) {
@@ -7963,6 +7965,9 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
 
     private void tbPasien3MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tbPasien3MouseClicked
         if(tabMode3.getRowCount()!=0){
+            if (widget.Table.isPopupMouseClick(evt)) {
+                return;
+            }
             try {
                 getDataPolri();
             } catch (java.lang.NullPointerException e) {

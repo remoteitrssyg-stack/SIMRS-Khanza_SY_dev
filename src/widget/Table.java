@@ -2,11 +2,14 @@ package widget;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.event.MouseEvent;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import java.awt.Font;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.table.JTableHeader;
+import java.util.Locale;
 
 /**
  *
@@ -18,11 +21,43 @@ public class Table extends JTable {
      * Serial version UID
      */
     private static final long serialVersionUID = 1L;
+    private JPopupMenu rowPopupMenu;
+    private Runnable popupSelectionHandler;
 
     public Table() {
         super();
         setDefaults();
-        applySystemLookAndFeel();
+        applyTableDefaults();
+    }
+
+    @Override
+    protected void processMouseEvent(MouseEvent event) {
+        if (event.isPopupTrigger() && rowPopupMenu != null) {
+            int row = rowAtPoint(event.getPoint());
+            int column = columnAtPoint(event.getPoint());
+            super.processMouseEvent(event);
+            if (row >= 0 && column >= 0) {
+                changeSelection(row, column, false, false);
+                if (popupSelectionHandler != null) {
+                    popupSelectionHandler.run();
+                }
+                rowPopupMenu.show(this, event.getX(), event.getY());
+            }
+            return;
+        }
+        super.processMouseEvent(event);
+    }
+
+    /** Menampilkan menu hanya pada baris yang dipilih dan menyinkronkan konteks form. */
+    public void setRowPopupMenu(JPopupMenu popup, Runnable handler) {
+        rowPopupMenu = popup;
+        popupSelectionHandler = handler;
+    }
+
+    public static boolean isPopupMouseClick(MouseEvent event) {
+        return SwingUtilities.isRightMouseButton(event)
+                || (event.getButton() == MouseEvent.BUTTON1 && event.isControlDown()
+                    && System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac"));
     }
 
     /**
@@ -69,15 +104,7 @@ public class Table extends JTable {
     /**
      * Method untuk mengatur tampilan sesuai dengan sistem operasi.
      */
-    private void applySystemLookAndFeel() {
-        try {
-            // Mengatur Look and Feel agar sesuai dengan sistem operasi
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException e) {
-            e.printStackTrace();
-        }
-
-        // Memperbarui tampilan tabel agar sesuai dengan Look and Feel sistem operasi
+    private void applyTableDefaults() {
         UIManager.getLookAndFeelDefaults().put("Table.background", getBackground());
         UIManager.getLookAndFeelDefaults().put("Table.gridColor", getGridColor());
         UIManager.getLookAndFeelDefaults().put("Table.foreground", getForeground());

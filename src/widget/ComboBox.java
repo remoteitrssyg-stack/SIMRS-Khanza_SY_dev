@@ -3,7 +3,6 @@ package widget;
 import java.awt.Color;
 import javax.swing.JComboBox;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 
 /**
  * ComboBox mengikuti tampilan sistem operasi.
@@ -17,7 +16,7 @@ public final class ComboBox extends JComboBox {
     public ComboBox() {
         super();
         setDefaults();
-        applySystemLookAndFeel();
+        applySystemDefaults();
     }
 
     /**
@@ -38,15 +37,7 @@ public final class ComboBox extends JComboBox {
     /**
      * Method untuk mengatur tampilan sesuai dengan sistem operasi.
      */
-    private void applySystemLookAndFeel() {
-        try {
-            // Mengatur Look and Feel agar sesuai dengan sistem operasi
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException e) {
-            e.printStackTrace();
-        }
-
-        // Mengatur tampilan ComboBox agar mengikuti sistem operasi
+    private void applySystemDefaults() {
         setFont(UIManager.getFont("ComboBox.font"));
         setBackground(UIManager.getColor("ComboBox.background"));
         setForeground(UIManager.getColor("ComboBox.foreground"));

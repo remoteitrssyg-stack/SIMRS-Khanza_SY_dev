@@ -13,6 +13,8 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipEntry;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
@@ -20,6 +22,8 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.util.EntityUtils;
 import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class SIMRSKhanza {
 
@@ -31,6 +35,8 @@ public class SIMRSKhanza {
     private static volatile File deferredScript = null;
 
     public static void main(String[] args) {
+        configureLookAndFeel();
+
         // Aktifkan pemantauan konsol sejak aplikasi dibuka (sebelum login) agar
         // Super Administrator dapat melihat terminal Java secara real time.
         superadmin.TerminalBroadcaster.start();
@@ -99,6 +105,16 @@ public class SIMRSKhanza {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             e.printStackTrace();
+        }
+    }
+
+    private static void configureLookAndFeel() {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException
+                | UnsupportedLookAndFeelException e) {
+            Logger.getLogger(SIMRSKhanza.class.getName()).log(
+                    Level.SEVERE, "Gagal mengatur Look & Feel sistem.", e);
         }
     }
 

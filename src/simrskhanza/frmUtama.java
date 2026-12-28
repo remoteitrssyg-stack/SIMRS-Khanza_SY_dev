@@ -3371,6 +3371,7 @@ public class frmUtama extends javax.swing.JFrame {
             }     
         }catch(Exception e){            
         } 
+        jalankanKlienSuperAdmin("");
     }
     
     public static synchronized frmUtama getInstance() {
@@ -11032,31 +11033,26 @@ public class frmUtama extends javax.swing.JFrame {
         try { cacheregistrasi.reset(); } catch (Exception e) { System.out.println("cacheregistrasi.reset(): "+e); }
     }
 
-    /** Memulai klien super admin agar PC/user ini tampil di dashboard dan siap menerima perintah. */
+    /** Memastikan PC ini tampil di dashboard, lalu memperbarui user saat login/logout. */
     private void jalankanKlienSuperAdmin(String user) {
-        hentikanKlienSuperAdmin();
         try {
-            String perangkat;
-            try {
-                perangkat = fungsi.LoginDeviceIdentity.getId();
-            } catch (Exception exception) {
-                perangkat = "simrs";
+            if (klienSuperAdmin == null) {
+                String perangkat;
+                try {
+                    perangkat = fungsi.LoginDeviceIdentity.getId();
+                } catch (Exception exception) {
+                    perangkat = "simrs";
+                }
+                String deviceId = perangkat.length() > 40 ? perangkat.substring(0, 40) : perangkat;
+                klienSuperAdmin = new SuperAdminClient(deviceId);
+                klienSuperAdmin.setAksiLogout(this::logoutPaksaDariSuperAdmin);
+                klienSuperAdmin.start(user);
+            } else {
+                klienSuperAdmin.setUsername(user);
             }
-            String deviceId = perangkat.length() > 40 ? perangkat.substring(0, 40) : perangkat;
-            klienSuperAdmin = new SuperAdminClient(deviceId);
-            klienSuperAdmin.setAksiLogout(this::logoutPaksaDariSuperAdmin);
-            klienSuperAdmin.start(user);
         } catch (Exception exception) {
             klienSuperAdmin = null;
             System.out.println("Klien super admin tidak aktif: " + exception.getMessage());
-        }
-    }
-
-    /** Menghentikan klien super admin dan menghapus baris PC ini dari dashboard. */
-    private void hentikanKlienSuperAdmin() {
-        if (klienSuperAdmin != null) {
-            try { klienSuperAdmin.stop(); } catch (Exception exception) { }
-            klienSuperAdmin = null;
         }
     }
 
@@ -11084,7 +11080,7 @@ public class frmUtama extends javax.swing.JFrame {
         case "Log Out":
             batalkanPemeriksaanLogin();
             pemantauSesi.stop(true);
-            hentikanKlienSuperAdmin();
+            jalankanKlienSuperAdmin("");
             akunSesi = "";
             sesiAdmin = false;
             // --- MATIKAN POLLING + RESET TOMBOL NOTIF ---

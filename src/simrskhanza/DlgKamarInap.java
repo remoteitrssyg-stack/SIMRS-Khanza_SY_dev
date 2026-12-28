@@ -7021,12 +7021,14 @@ public class DlgKamarInap extends javax.swing.JDialog {
         internalFrame1.add(PanelCariUtama, java.awt.BorderLayout.PAGE_END);
 
         Scroll.setToolTipText("Klik data di table, kemudian klik kanan untuk memilih menu yang diinginkan");
-        Scroll.setComponentPopupMenu(jPopupMenu1);
         Scroll.setName("Scroll"); // NOI18N
         Scroll.setOpaque(true);
 
         tbKamIn.setToolTipText("Klik data di table, kemudian klik kanan untuk memilih menu yang diinginkan");
-        tbKamIn.setComponentPopupMenu(jPopupMenu1);
+        tbKamIn.setRowPopupMenu(jPopupMenu1, () -> {
+            getData();
+            setVisibleMnDownScore();
+        });
         tbKamIn.setName("tbKamIn"); // NOI18N
         tbKamIn.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
@@ -7699,6 +7701,9 @@ public class DlgKamarInap extends javax.swing.JDialog {
 
     private void tbKamInMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tbKamInMouseClicked
         if(tabMode.getRowCount()!=0){
+            if (widget.Table.isPopupMouseClick(evt)) {
+                return;
+            }
             try {
                 getData();
                 setVisibleMnDownScore();

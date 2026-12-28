@@ -3,7 +3,6 @@ package widget;
 import java.awt.Color;
 import javax.swing.JCheckBox;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 
 /**
  * CekBox mengikuti tampilan sistem operasi.
@@ -17,7 +16,7 @@ public class CekBox extends JCheckBox {
     public CekBox() {
         super();
         setDefaults();
-        applySystemLookAndFeel();
+        applySystemDefaults();
     }
 
     /**
@@ -39,14 +38,7 @@ public class CekBox extends JCheckBox {
     /**
      * Method untuk mengatur tampilan sesuai dengan sistem operasi.
      */
-    private void applySystemLookAndFeel() {
-        try {
-            // Mengatur Look and Feel agar sesuai dengan sistem operasi
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException e) {
-            e.printStackTrace();
-        }
-
+    private void applySystemDefaults() {
         // Mengatur tampilan checkbox agar mengikuti sistem operasi
         setFont(UIManager.getFont("CheckBox.font"));
         setBackground(UIManager.getColor("CheckBox.background"));
